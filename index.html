@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — High-Confidence BTC & ETH Swing Agent</title>
+  <title>AlphaPulse Pro — AI + Technical BTC & ETH Swing Agent & Backtester</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -166,6 +166,7 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
     button.ai-btn { background: rgba(167, 139, 250, 0.16); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.35); }
+    button.bt-btn { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
     button.danger { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.35); }
     button.small { padding: 6px 10px; min-height: 32px; font-size: 0.78rem; }
 
@@ -227,7 +228,7 @@
     }
 
     .card.wait-card {
-      opacity: 0.9;
+      opacity: 0.88;
       border-style: dashed;
     }
 
@@ -378,7 +379,7 @@
     .conf-mid .conf-bar-fill { background: linear-gradient(90deg, #d97706, #fbbf24); }
     .conf-low .conf-bar-fill { background: linear-gradient(90deg, #dc2626, #f87171); }
 
-    /* High-Visibility Percentage Pills for Levels, Risk, and History */
+    /* High-Visibility Percentage Pills */
     .pct-badge {
       display: inline-block;
       font-size: 0.82rem;
@@ -599,15 +600,16 @@
       display: block;
     }
 
-    /* History Section */
-    .history-section {
+    /* Section Panels (Backtester & History) */
+    .panel-section {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: clamp(14px, 2vw, 20px);
+      margin-bottom: 28px;
     }
 
-    .history-header {
+    .section-header {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -616,10 +618,23 @@
       margin-bottom: 16px;
     }
 
-    .history-actions {
+    .section-actions {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .bt-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      background: var(--bg);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      align-items: end;
     }
 
     .stats-row {
@@ -633,11 +648,12 @@
     .stat-chip {
       background: var(--bg);
       border: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
 
     .stat-chip.accuracy-chip {
@@ -735,10 +751,10 @@
       .checklist {
         grid-template-columns: 1fr;
       }
-      .history-actions {
+      .section-actions {
         width: 100%;
       }
-      .history-actions button {
+      .section-actions button {
         flex: 1 1 auto;
       }
       .stats-row {
@@ -767,9 +783,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">Confidence-Scored Swing Agent</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Confidence-Scored Swing Agent + Backtester</span></h1>
         <p class="subtitle">
-          Precision 100-Point Confluence Scoring (1D Trend + 4H/1H Bollinger-RSI-Volume) + Optional Gemini AI Catalyst Check
+          Precision 100-Point Confluence Scoring (1D Trend + 4H/1H Bollinger-RSI-Volume) • Historical Backtester • Gemini AI Gatekeeper
         </p>
       </div>
       <div class="header-actions">
@@ -815,7 +831,7 @@
       </div>
       <div class="control-group">
         <label>Currency</label>
-        <select id="currencySelect" onchange="renderCards(); renderHistory();">
+        <select id="currencySelect" onchange="renderCards(); renderHistory(); renderBacktestResults();">
           <option value="USDT">USDT ($)</option>
           <option value="INR">INR (₹)</option>
         </select>
@@ -860,14 +876,97 @@
 
     <div id="resultsGrid" class="grid"></div>
 
-    <!-- LATEST 20 HISTORY & OUTCOME TRACKER -->
-    <section class="history-section">
-      <div class="history-header">
+    <!-- STRATEGY HISTORICAL BACKTESTER -->
+    <section class="panel-section">
+      <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">High-Probability Signal History & Live Win Rate (Latest 20)</h2>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Strategy Historical Backtester (Real Binance Replay)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Bar-by-bar simulation with zero look-ahead bias using your exact 100-point confluence rules, 1.8× ATR stop-loss, and 1:1.6 target.</p>
+        </div>
+        <div class="section-actions">
+          <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
+        </div>
+      </div>
+
+      <div class="bt-controls">
+        <div class="control-group">
+          <label>Backtest Pair</label>
+          <select id="btSymbolSelect">
+            <option value="BTCUSDT">BTC / USDT (Bitcoin)</option>
+            <option value="ETHUSDT">ETH / USDT (Ethereum)</option>
+            <option value="SOLUSDT">SOL / USDT (Solana)</option>
+            <option value="BNBUSDT">BNB / USDT (BNB)</option>
+            <option value="XRPUSDT">XRP / USDT (XRP)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Trigger Timeframe</label>
+          <select id="btIntervalSelect">
+            <option value="4h" selected>4H Swing (Up to ~160 Days)</option>
+            <option value="1h">1H Scalp-Swing (Up to ~40 Days)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Historical Candles</label>
+          <select id="btBarsSelect">
+            <option value="500">Last 500 Candles</option>
+            <option value="1000" selected>Last 1,000 Candles (Max)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Min Score Threshold</label>
+          <select id="btMinScoreSelect">
+            <option value="70" selected>Score ≥ 70% (Sniper)</option>
+            <option value="65">Score ≥ 65%</option>
+            <option value="60">Score ≥ 60% (Active)</option>
+            <option value="50">Score ≥ 50% (Balanced)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Trading Fee (Round-Trip)</label>
+          <select id="btFeeSelect">
+            <option value="0.001" selected>0.10% (Standard Spot/Futures)</option>
+            <option value="0.002">0.20% (Conservative + Slippage)</option>
+            <option value="0">0.00% (No Fees)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="btStatusText" style="font-size: 0.82rem; color: var(--muted); margin-bottom: 12px;">
+        Click <strong>▶ Run Historical Backtest</strong> to test this strategy on real historical candles.
+      </div>
+
+      <div id="btStatsRow" class="stats-row"></div>
+
+      <div id="btTableWrap" class="table-wrap" style="display: none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Entry Date</th>
+              <th>Exit Date</th>
+              <th>Side</th>
+              <th>Score (%)</th>
+              <th>Entry Price</th>
+              <th>Stop-Loss</th>
+              <th>Target</th>
+              <th>Outcome</th>
+              <th>Trade P&L (%)</th>
+              <th>Equity ($)</th>
+            </tr>
+          </thead>
+          <tbody id="btTradesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LATEST 20 HISTORY & OUTCOME TRACKER -->
+    <section class="panel-section">
+      <div class="section-header">
+        <div>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Live Signal History & Win Rate Tracker (Latest 20)</h2>
           <p style="font-size: 0.8rem; color: var(--muted);">Select rows using checkboxes to delete specific entries, or update status between Open, Target, and SL.</p>
         </div>
-        <div class="history-actions">
+        <div class="section-actions">
           <button id="checkOutcomesBtn" class="secondary small" onclick="evaluateHistoryOutcomes()">Refresh Live Results</button>
           <button id="deleteSelectedBtn" class="danger small" onclick="deleteSelectedHistory()" disabled>Delete Selected (0)</button>
           <button class="secondary small" onclick="clearHistory()">Clear All</button>
@@ -911,6 +1010,7 @@
     let usdToInrRate = 84.5;
     let lastFxFetchedAt = 0;
     let currentSetups = [];
+    let lastBacktestData = null;
     const candleCache = {};
     const aiVerdictCache = {};
     const selectedIds = new Set();
@@ -1036,8 +1136,8 @@
     }
 
     async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
-      const cacheKey = `${symbol}_${interval}`;
-      const ttl = interval === "1d" ? 60000 : 3000;
+      const cacheKey = `${symbol}_${interval}_${limit}`;
+      const ttl = limit > 200 ? 60000 : (interval === "1d" ? 60000 : 3000);
       if (candleCache[cacheKey] && Date.now() - candleCache[cacheKey].fetchedAt < ttl) {
         return candleCache[cacheKey].data;
       }
@@ -1070,10 +1170,376 @@
       throw new Error(`Feed error for ${symbol} ${interval}`);
     }
 
+    // --- Technical Math ---
+    function calcEMA(prices, period) {
+      const k = 2 / (period + 1);
+      let ema = [prices[0]];
+      for (let i = 1; i < prices.length; i++) {
+        ema.push(prices[i] * k + ema[i - 1] * (1 - k));
+      }
+      return ema;
+    }
+
+    function calcSMA(prices, period) {
+      const len = Math.min(prices.length, period);
+      const slice = prices.slice(-len);
+      return slice.reduce((a, b) => a + b, 0) / len;
+    }
+
+    function calcBollinger(prices, period = 20, mult = 2) {
+      const slice = prices.slice(-period);
+      const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
+      const variance = slice.reduce((acc, p) => acc + Math.pow(p - mean, 2), 0) / slice.length;
+      const stdDev = Math.sqrt(variance);
+      return { upper: mean + mult * stdDev, middle: mean, lower: mean - mult * stdDev };
+    }
+
+    function calcRSI(prices, period = 14) {
+      if (prices.length <= period) return 50;
+      let gains = 0, losses = 0;
+      for (let i = prices.length - period; i < prices.length; i++) {
+        const diff = prices[i] - prices[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      if (losses === 0) return 75;
+      const rs = (gains / period) / (losses / period);
+      return 100 - (100 / (1 + rs));
+    }
+
+    function calcATR(candles, period = 14) {
+      if (candles.length <= period) return candles[candles.length - 1].close * 0.02;
+      let trs = [];
+      for (let i = 1; i < candles.length; i++) {
+        const h = candles[i].high, l = candles[i].low, pc = candles[i - 1].close;
+        trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+      }
+      const recent = trs.slice(-period);
+      return recent.reduce((a, b) => a + b, 0) / period;
+    }
+
+    // --- Pure Scoring Core (Shared by Live Screener & Historical Backtester) ---
+    function scoreCandleSnapshot(triggerCandlesSlice, dailyCandlesSlice) {
+      const dailyCloses = dailyCandlesSlice.map(c => c.close);
+      const dailyEma50Series = calcEMA(dailyCloses, 50);
+      const dailyEma50 = dailyEma50Series[dailyEma50Series.length - 1];
+      const dailyEma50Prev = dailyEma50Series[Math.max(0, dailyEma50Series.length - 4)];
+      const dailyPrice = dailyCloses[dailyCloses.length - 1];
+
+      const isDailyBullish = dailyPrice > dailyEma50;
+      const preferredSide = isDailyBullish ? "LONG" : "SHORT";
+
+      const closes = triggerCandlesSlice.map(c => c.close);
+      const volumes = triggerCandlesSlice.map(c => c.volume);
+      const last = triggerCandlesSlice[triggerCandlesSlice.length - 1];
+      const prev = triggerCandlesSlice[triggerCandlesSlice.length - 2];
+      const cmp = last.close;
+
+      const ema20Series = calcEMA(closes, 20);
+      const ema20 = ema20Series[ema20Series.length - 1];
+      const bb = calcBollinger(closes, 20, 2);
+      const rsi14 = calcRSI(closes, 14);
+      const atr14 = calcATR(triggerCandlesSlice, 14);
+      const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
+      const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
+
+      // Pillar 1: 1D Macro Trend & Slope Strength (0–30 pts)
+      const trendDistPct = Math.abs(dailyPrice - dailyEma50) / dailyEma50;
+      const emaSlopingRightWay = isDailyBullish ? (dailyEma50 >= dailyEma50Prev) : (dailyEma50 <= dailyEma50Prev);
+      let trendPts = 20 + Math.min(5, Math.round(trendDistPct * 250)) + (emaSlopingRightWay ? 5 : 0);
+      trendPts = Math.min(30, trendPts);
+
+      // Pillar 2: Bollinger Band / 20-EMA Value Proximity (0–30 pts)
+      let zonePts = 0;
+      if (preferredSide === "LONG") {
+        if (last.low <= bb.lower * 1.005) zonePts = 30;
+        else if (last.low <= ema20 * 1.004 && cmp >= ema20 * 0.985) zonePts = 25;
+        else {
+          const distToEmaPct = Math.max(0, (cmp - ema20) / ema20);
+          zonePts = Math.max(0, Math.round(22 - distToEmaPct * 650));
+        }
+      } else {
+        if (last.high >= bb.upper * 0.995) zonePts = 30;
+        else if (last.high >= ema20 * 0.996 && cmp <= ema20 * 1.015) zonePts = 25;
+        else {
+          const distToEmaPct = Math.max(0, (ema20 - cmp) / ema20);
+          zonePts = Math.max(0, Math.round(22 - distToEmaPct * 650));
+        }
+      }
+
+      // Pillar 3: RSI Momentum Reset / Exhaustion (0–20 pts)
+      let rsiPts = 0;
+      if (preferredSide === "LONG") {
+        if (rsi14 <= 34) rsiPts = 20;
+        else if (rsi14 <= 44) rsiPts = Math.round(14 + ((44 - rsi14) / 10) * 6);
+        else if (rsi14 <= 54) rsiPts = Math.max(2, Math.round(((54 - rsi14) / 10) * 12));
+      } else {
+        if (rsi14 >= 66) rsiPts = 20;
+        else if (rsi14 >= 56) rsiPts = Math.round(14 + ((rsi14 - 56) / 10) * 6);
+        else if (rsi14 >= 46) rsiPts = Math.max(2, Math.round(((rsi14 - 46) / 10) * 12));
+      }
+
+      // Pillar 4: Reversal Price Action + Volume Confirmation (0–20 pts)
+      const reversalCandle = preferredSide === "LONG"
+        ? (last.close > last.open || last.close > prev.close)
+        : (last.close < last.open || last.close < prev.close);
+      let triggerPts = 0;
+      if (reversalCandle) triggerPts += 10;
+      if (volRatio >= 1.25) triggerPts += 10;
+      else if (volRatio >= 1.0) triggerPts += 7;
+      else if (volRatio >= 0.8) triggerPts += 4;
+
+      const baseScore = Math.min(100, trendPts + zonePts + rsiPts + triggerPts);
+
+      let stopLoss, targetPrice, strategyName;
+      if (preferredSide === "LONG") {
+        stopLoss = cmp - (1.8 * atr14);
+        const risk = Math.max(cmp * 0.004, cmp - stopLoss);
+        targetPrice = cmp + (1.6 * risk);
+        strategyName = last.low <= bb.lower * 1.01 ? "1D Trend + Lower BB Snap" : "1D Trend + 20-EMA Pullback";
+      } else {
+        stopLoss = cmp + (1.8 * atr14);
+        const risk = Math.max(cmp * 0.004, stopLoss - cmp);
+        targetPrice = cmp - (1.6 * risk);
+        strategyName = last.high >= bb.upper * 0.99 ? "1D Downtrend + Upper BB Fade" : "1D Downtrend + 20-EMA Rejection";
+      }
+
+      return {
+        isDailyBullish,
+        preferredSide,
+        baseScore,
+        trendPts,
+        zonePts,
+        rsiPts,
+        triggerPts,
+        cmp,
+        stopLoss,
+        targetPrice,
+        strategyName,
+        rsi14,
+        volRatio,
+        dailyPrice,
+        dailyEma50,
+        ema20Series
+      };
+    }
+
+    // --- Historical Backtesting Engine (Zero Look-Ahead Bias) ---
+    async function runStrategyBacktest() {
+      const btn = document.getElementById("runBacktestBtn");
+      const statusEl = document.getElementById("btStatusText");
+      const symbol = document.getElementById("btSymbolSelect").value;
+      const interval = document.getElementById("btIntervalSelect").value;
+      const bars = Number(document.getElementById("btBarsSelect").value) || 1000;
+      const minScore = Number(document.getElementById("btMinScoreSelect").value) || 70;
+      const roundTripFee = Number(document.getElementById("btFeeSelect").value) || 0.001;
+      const startCapital = parseFloat(document.getElementById("capitalInput").value) || 2500;
+      const riskPct = (parseFloat(document.getElementById("riskInput").value) || 1.5) / 100;
+
+      btn.disabled = true;
+      btn.textContent = "Running Backtest...";
+      statusEl.textContent = `Fetching ${bars} closed ${interval.toUpperCase()} candles + 250 daily candles for ${symbol}...`;
+
+      try {
+        await updateUsdInrRate();
+        const [triggerCandles, dailyCandles] = await Promise.all([
+          fetchBinanceCandles(symbol, interval, bars),
+          fetchBinanceCandles(symbol, "1d", 250)
+        ]);
+
+        // Exclude the currently still-open last candle for clean historical simulation
+        const closedTrigger = triggerCandles.slice(0, -1);
+        const trades = [];
+        let activeTrade = null;
+        let equity = startCapital;
+        let peakEquity = startCapital;
+        let maxDrawdownPct = 0;
+
+        for (let i = 60; i < closedTrigger.length; i++) {
+          const bar = closedTrigger[i];
+
+          // 1. If a trade is currently open, check whether this candle hit Stop-Loss or Target
+          if (activeTrade) {
+            let exitReason = null;
+            let exitPrice = null;
+
+            if (activeTrade.side === "LONG") {
+              // Conservative assumption: if both SL and Target fall inside the same bar, SL hits first
+              if (bar.low <= activeTrade.stopLoss) {
+                exitReason = "STOPLOSS_HIT";
+                exitPrice = activeTrade.stopLoss;
+              } else if (bar.high >= activeTrade.targetPrice) {
+                exitReason = "TARGET_HIT";
+                exitPrice = activeTrade.targetPrice;
+              }
+            } else {
+              if (bar.high >= activeTrade.stopLoss) {
+                exitReason = "STOPLOSS_HIT";
+                exitPrice = activeTrade.stopLoss;
+              } else if (bar.low <= activeTrade.targetPrice) {
+                exitReason = "TARGET_HIT";
+                exitPrice = activeTrade.targetPrice;
+              }
+            }
+
+            if (exitReason) {
+              const rawReturnPct = activeTrade.side === "LONG"
+                ? (exitPrice - activeTrade.entryPrice) / activeTrade.entryPrice
+                : (activeTrade.entryPrice - exitPrice) / activeTrade.entryPrice;
+              const netReturnPct = rawReturnPct - roundTripFee;
+              const dollarPnl = activeTrade.notional * netReturnPct;
+              equity += dollarPnl;
+
+              if (equity > peakEquity) peakEquity = equity;
+              const dd = ((peakEquity - equity) / peakEquity) * 100;
+              if (dd > maxDrawdownPct) maxDrawdownPct = dd;
+
+              trades.push({
+                ...activeTrade,
+                exitTime: bar.closeTime,
+                exitPrice,
+                outcome: exitReason,
+                netReturnPct: netReturnPct * 100,
+                dollarPnl,
+                equityAfter: equity
+              });
+              activeTrade = null;
+            }
+            continue;
+          }
+
+          // 2. Otherwise evaluate entry using ONLY candles closed up to index i (zero look-ahead)
+          const triggerWindow = closedTrigger.slice(Math.max(0, i - 79), i + 1);
+          const validDailyWindow = dailyCandles.filter(d => d.closeTime <= bar.closeTime);
+          if (validDailyWindow.length < 55) continue;
+
+          const snap = scoreCandleSnapshot(triggerWindow, validDailyWindow.slice(-90));
+          if (snap.baseScore >= minScore) {
+            const riskPerUnit = Math.abs(snap.cmp - snap.stopLoss);
+            if (riskPerUnit <= 0) continue;
+            const riskDollars = equity * riskPct;
+            const units = riskDollars / riskPerUnit;
+            const notional = Math.min(equity * 2, units * snap.cmp); // Cap leverage at 2x
+
+            activeTrade = {
+              entryTime: bar.closeTime,
+              side: snap.preferredSide,
+              score: snap.baseScore,
+              entryPrice: snap.cmp,
+              stopLoss: snap.stopLoss,
+              targetPrice: snap.targetPrice,
+              notional
+            };
+          }
+        }
+
+        // If a trade is still open at the end of the dataset, mark-to-market at the final bar
+        if (activeTrade) {
+          const finalBar = closedTrigger[closedTrigger.length - 1];
+          const rawReturnPct = activeTrade.side === "LONG"
+            ? (finalBar.close - activeTrade.entryPrice) / activeTrade.entryPrice
+            : (activeTrade.entryPrice - finalBar.close) / activeTrade.entryPrice;
+          const netReturnPct = rawReturnPct - roundTripFee;
+          const dollarPnl = activeTrade.notional * netReturnPct;
+          equity += dollarPnl;
+
+          trades.push({
+            ...activeTrade,
+            exitTime: finalBar.closeTime,
+            exitPrice: finalBar.close,
+            outcome: "OPEN_END",
+            netReturnPct: netReturnPct * 100,
+            dollarPnl,
+            equityAfter: equity
+          });
+        }
+
+        const firstDate = new Date(closedTrigger[60].openTime).toLocaleDateString("en-IN");
+        const lastDate = new Date(closedTrigger[closedTrigger.length - 1].closeTime).toLocaleDateString("en-IN");
+
+        lastBacktestData = {
+          symbol,
+          interval,
+          firstDate,
+          lastDate,
+          startCapital,
+          finalEquity: equity,
+          maxDrawdownPct,
+          trades
+        };
+
+        renderBacktestResults();
+      } catch (err) {
+        statusEl.textContent = `Backtest error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "▶ Run Historical Backtest";
+      }
+    }
+
+    function renderBacktestResults() {
+      if (!lastBacktestData) return;
+      const { symbol, interval, firstDate, lastDate, startCapital, finalEquity, maxDrawdownPct, trades } = lastBacktestData;
+      const statusEl = document.getElementById("btStatusText");
+      const statsRow = document.getElementById("btStatsRow");
+      const tableWrap = document.getElementById("btTableWrap");
+      const tbody = document.getElementById("btTradesBody");
+
+      const closedTrades = trades.filter(t => t.outcome !== "OPEN_END");
+      const wins = closedTrades.filter(t => t.outcome === "TARGET_HIT");
+      const losses = closedTrades.filter(t => t.outcome === "STOPLOSS_HIT");
+      const winRate = closedTrades.length > 0 ? ((wins.length / closedTrades.length) * 100).toFixed(1) + "%" : "—";
+
+      const grossProfit = wins.reduce((acc, t) => acc + Math.max(0, t.dollarPnl), 0);
+      const grossLoss = Math.abs(losses.reduce((acc, t) => acc + Math.min(0, t.dollarPnl), 0));
+      const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
+      const totalReturnPct = (((finalEquity - startCapital) / startCapital) * 100).toFixed(2);
+
+      statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades simulated.`;
+
+      statsRow.innerHTML = `
+        <div class="stat-chip accuracy-chip"><span>Win Rate:</span> <strong class="accuracy-value">${winRate}</strong></div>
+        <div class="stat-chip"><span>Trades (W / L):</span> <strong>${closedTrades.length} (${wins.length}W / ${losses.length}L)</strong></div>
+        <div class="stat-chip"><span>Profit Factor:</span> <strong style="color: var(--accent);">${profitFactor}</strong></div>
+        <div class="stat-chip"><span>Net Return:</span> <strong style="color: ${Number(totalReturnPct) >= 0 ? "var(--green)" : "var(--red)"};">${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%</strong></div>
+        <div class="stat-chip"><span>End Equity:</span> <strong>${formatMoney(finalEquity)}</strong></div>
+        <div class="stat-chip"><span>Max Drawdown:</span> <strong style="color: var(--red);">-${maxDrawdownPct.toFixed(2)}%</strong></div>
+      `;
+
+      if (!trades.length) {
+        tableWrap.style.display = "none";
+        statusEl.innerHTML += ` <span style="color: var(--amber);">No setups reached your selected Min Score threshold in this window—try lowering Min Score to 60% or 50%.</span>`;
+        return;
+      }
+
+      tableWrap.style.display = "block";
+      tbody.innerHTML = [...trades].reverse().map(t => {
+        const entryDate = new Date(t.entryTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        const exitDate = new Date(t.exitTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        let outcomeBadge = `<span class="status-pill status-open">STILL OPEN</span>`;
+        if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">TARGET HIT</span>`;
+        else if (t.outcome === "STOPLOSS_HIT") outcomeBadge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
+
+        return `
+          <tr>
+            <td>${entryDate}</td>
+            <td>${exitDate}</td>
+            <td><span class="dir-pill ${t.side === "SHORT" ? "dir-short" : "dir-long"}">${t.side === "SHORT" ? "▼ SHORT" : "▲ LONG"}</span></td>
+            <td><span class="table-score-pill ${t.score >= 70 ? "table-score-high" : "table-score-mid"}">${t.score}%</span></td>
+            <td style="color: var(--accent);">${formatMoney(t.entryPrice)}</td>
+            <td style="color: var(--red);">${formatMoney(t.stopLoss)}</td>
+            <td style="color: var(--green);">${formatMoney(t.targetPrice)}</td>
+            <td>${outcomeBadge}</td>
+            <td style="font-weight: 800; color: ${t.netReturnPct >= 0 ? "var(--green)" : "var(--red)"};">${t.netReturnPct >= 0 ? "+" : ""}${t.netReturnPct.toFixed(2)}%</td>
+            <td><strong>${formatMoney(t.equityAfter)}</strong></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
     // --- Apply AI Score Adjustment cleanly ---
     function applyAiScoreAdjustment(setup) {
       const minScore = Number(document.getElementById("strictnessSelect").value) || 70;
-      let adjusted = setup.baseScore;
       let aiDelta = 0;
 
       if (setup.aiAnalysis) {
@@ -1082,7 +1548,7 @@
         else if (setup.aiAnalysis.verdict === "VETO") aiDelta = -25;
       }
 
-      adjusted = Math.max(0, Math.min(100, setup.baseScore + aiDelta));
+      const adjusted = Math.max(0, Math.min(100, setup.baseScore + aiDelta));
       setup.score = adjusted;
       setup.aiDelta = aiDelta;
       setup.isActionable = adjusted >= minScore && setup.aiAnalysis?.verdict !== "VETO";
@@ -1183,197 +1649,68 @@ Reply in strict JSON with exactly two keys:
       renderCards();
     }
 
-    // --- Technical Math ---
-    function calcEMA(prices, period) {
-      const k = 2 / (period + 1);
-      let ema = [prices[0]];
-      for (let i = 1; i < prices.length; i++) {
-        ema.push(prices[i] * k + ema[i - 1] * (1 - k));
-      }
-      return ema;
-    }
-
-    function calcSMA(prices, period) {
-      const len = Math.min(prices.length, period);
-      const slice = prices.slice(-len);
-      return slice.reduce((a, b) => a + b, 0) / len;
-    }
-
-    function calcBollinger(prices, period = 20, mult = 2) {
-      const slice = prices.slice(-period);
-      const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
-      const variance = slice.reduce((acc, p) => acc + Math.pow(p - mean, 2), 0) / slice.length;
-      const stdDev = Math.sqrt(variance);
-      return { upper: mean + mult * stdDev, middle: mean, lower: mean - mult * stdDev };
-    }
-
-    function calcRSI(prices, period = 14) {
-      if (prices.length <= period) return 50;
-      let gains = 0, losses = 0;
-      for (let i = prices.length - period; i < prices.length; i++) {
-        const diff = prices[i] - prices[i - 1];
-        if (diff >= 0) gains += diff;
-        else losses -= diff;
-      }
-      if (losses === 0) return 75;
-      const rs = (gains / period) / (losses / period);
-      return 100 - (100 / (1 + rs));
-    }
-
-    function calcATR(candles, period = 14) {
-      if (candles.length <= period) return candles[candles.length - 1].close * 0.02;
-      let trs = [];
-      for (let i = 1; i < candles.length; i++) {
-        const h = candles[i].high, l = candles[i].low, pc = candles[i - 1].close;
-        trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
-      }
-      const recent = trs.slice(-period);
-      return recent.reduce((a, b) => a + b, 0) / period;
-    }
-
-    // --- Granular 100-Point 4-Filter Confluence Engine ---
+    // --- Live Setup Evaluator ---
     function evaluateHighProbSetup(cfg, triggerCandles, dailyCandles) {
       const minScore = Number(document.getElementById("strictnessSelect").value) || 70;
-      const dailyCloses = dailyCandles.map(c => c.close);
-      const dailyEma50Series = calcEMA(dailyCloses, 50);
-      const dailyEma50 = dailyEma50Series[dailyEma50Series.length - 1];
-      const dailyEma50Prev = dailyEma50Series[dailyEma50Series.length - 4] || dailyEma50;
-      const dailyPrice = dailyCloses[dailyCloses.length - 1];
-
-      const isDailyBullish = dailyPrice > dailyEma50;
-      const preferredSide = isDailyBullish ? "LONG" : "SHORT";
-
+      const snap = scoreCandleSnapshot(triggerCandles, dailyCandles);
       const closes = triggerCandles.map(c => c.close);
-      const volumes = triggerCandles.map(c => c.volume);
-      const last = triggerCandles[triggerCandles.length - 1];
-      const prev = triggerCandles[triggerCandles.length - 2];
-      const cmp = last.close;
 
-      const ema20Series = calcEMA(closes, 20);
-      const ema20 = ema20Series[ema20Series.length - 1];
-      const bb = calcBollinger(closes, 20, 2);
-      const rsi14 = calcRSI(closes, 14);
-      const atr14 = calcATR(triggerCandles, 14);
-      const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
-      const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
-
-      const checks = [];
-
-      // Pillar 1: 1D Macro Trend & Slope Strength (0 to 30 pts)
-      const trendDistPct = Math.abs(dailyPrice - dailyEma50) / dailyEma50;
-      const emaSlopingRightWay = isDailyBullish ? (dailyEma50 >= dailyEma50Prev) : (dailyEma50 <= dailyEma50Prev);
-      let trendPts = 20 + Math.min(5, Math.round(trendDistPct * 250)) + (emaSlopingRightWay ? 5 : 0);
-      trendPts = Math.min(30, trendPts);
-      checks.push({
-        label: isDailyBullish ? "1D Bullish (>50 EMA)" : "1D Bearish (<50 EMA)",
-        pts: `${trendPts}/30`,
-        pass: trendPts >= 22
-      });
-
-      // Pillar 2: Bollinger Band / 20-EMA Value Proximity (0 to 30 pts)
-      let zonePts = 0;
-      if (preferredSide === "LONG") {
-        if (last.low <= bb.lower * 1.005) zonePts = 30;
-        else if (last.low <= ema20 * 1.004 && cmp >= ema20 * 0.985) zonePts = 25;
-        else {
-          const distToEmaPct = Math.max(0, (cmp - ema20) / ema20);
-          zonePts = Math.max(0, Math.round(22 - distToEmaPct * 650));
+      const checks = [
+        {
+          label: snap.isDailyBullish ? "1D Bullish (>50 EMA)" : "1D Bearish (<50 EMA)",
+          pts: `${snap.trendPts}/30`,
+          pass: snap.trendPts >= 22
+        },
+        {
+          label: snap.preferredSide === "LONG" ? "Value Dip (BB/20EMA)" : "Rally Zone (BB/20EMA)",
+          pts: `${snap.zonePts}/30`,
+          pass: snap.zonePts >= 20
+        },
+        {
+          label: `RSI(14): ${snap.rsi14.toFixed(1)}`,
+          pts: `${snap.rsiPts}/20`,
+          pass: snap.rsiPts >= 14
+        },
+        {
+          label: `Candle + Vol (${snap.volRatio.toFixed(2)}×)`,
+          pts: `${snap.triggerPts}/20`,
+          pass: snap.triggerPts >= 15
         }
-      } else {
-        if (last.high >= bb.upper * 0.995) zonePts = 30;
-        else if (last.high >= ema20 * 0.996 && cmp <= ema20 * 1.015) zonePts = 25;
-        else {
-          const distToEmaPct = Math.max(0, (ema20 - cmp) / ema20);
-          zonePts = Math.max(0, Math.round(22 - distToEmaPct * 650));
-        }
-      }
-      checks.push({
-        label: preferredSide === "LONG" ? "Value Dip (BB/20EMA)" : "Rally Zone (BB/20EMA)",
-        pts: `${zonePts}/30`,
-        pass: zonePts >= 20
-      });
+      ];
 
-      // Pillar 3: RSI Momentum Reset / Exhaustion (0 to 20 pts)
-      let rsiPts = 0;
-      if (preferredSide === "LONG") {
-        if (rsi14 <= 34) rsiPts = 20;
-        else if (rsi14 <= 44) rsiPts = Math.round(14 + ((44 - rsi14) / 10) * 6);
-        else if (rsi14 <= 54) rsiPts = Math.max(2, Math.round(((54 - rsi14) / 10) * 12));
-      } else {
-        if (rsi14 >= 66) rsiPts = 20;
-        else if (rsi14 >= 56) rsiPts = Math.round(14 + ((rsi14 - 56) / 10) * 6);
-        else if (rsi14 >= 46) rsiPts = Math.max(2, Math.round(((rsi14 - 46) / 10) * 12));
-      }
-      checks.push({
-        label: `RSI(14): ${rsi14.toFixed(1)}`,
-        pts: `${rsiPts}/20`,
-        pass: rsiPts >= 14
-      });
-
-      // Pillar 4: Reversal Price Action + Volume Confirmation (0 to 20 pts)
-      const reversalCandle = preferredSide === "LONG"
-        ? (last.close > last.open || last.close > prev.close)
-        : (last.close < last.open || last.close < prev.close);
-      let triggerPts = 0;
-      if (reversalCandle) triggerPts += 10;
-      if (volRatio >= 1.25) triggerPts += 10;
-      else if (volRatio >= 1.0) triggerPts += 7;
-      else if (volRatio >= 0.8) triggerPts += 4;
-
-      checks.push({
-        label: `Candle + Vol (${volRatio.toFixed(2)}×)`,
-        pts: `${triggerPts}/20`,
-        pass: triggerPts >= 15
-      });
-
-      const baseScore = Math.min(100, trendPts + zonePts + rsiPts + triggerPts);
-
-      let stopLoss, targetPrice, strategyName, rationale;
-      if (preferredSide === "LONG") {
-        stopLoss = cmp - (1.8 * atr14);
-        const risk = Math.max(cmp * 0.004, cmp - stopLoss);
-        targetPrice = cmp + (1.6 * risk);
-        strategyName = last.low <= bb.lower * 1.01 ? "1D Trend + Lower BB Snap" : "1D Trend + 20-EMA Pullback";
-      } else {
-        stopLoss = cmp + (1.8 * atr14);
-        const risk = Math.max(cmp * 0.004, stopLoss - cmp);
-        targetPrice = cmp - (1.6 * risk);
-        strategyName = last.high >= bb.upper * 0.99 ? "1D Downtrend + Upper BB Fade" : "1D Downtrend + 20-EMA Rejection";
-      }
-
-      const cacheKey = `${cfg.symbol}_${preferredSide}`;
+      const cacheKey = `${cfg.symbol}_${snap.preferredSide}`;
       const setup = {
         symbol: cfg.symbol,
         ticker: cfg.ticker,
         name: cfg.name,
         interval: cfg.triggerTf,
         tfLabel: cfg.tfLabel,
-        side: preferredSide,
-        preferredSide,
-        isActionable: baseScore >= minScore,
-        baseScore,
-        score: baseScore,
+        side: snap.preferredSide,
+        preferredSide: snap.preferredSide,
+        isActionable: snap.baseScore >= minScore,
+        baseScore: snap.baseScore,
+        score: snap.baseScore,
         aiDelta: 0,
         checks,
-        cmp,
-        strategy: strategyName,
-        stopLoss,
-        targetPrice,
-        rsi14,
-        volRatio,
+        cmp: snap.cmp,
+        strategy: snap.strategyName,
+        stopLoss: snap.stopLoss,
+        targetPrice: snap.targetPrice,
+        rsi14: snap.rsi14,
+        volRatio: snap.volRatio,
         rationale: "",
         aiAnalysis: aiVerdictCache[cacheKey] || null,
         aiLoading: false,
         recentCloses: closes.slice(-30),
-        recentEma: ema20Series.slice(-30)
+        recentEma: snap.ema20Series.slice(-30)
       };
 
       applyAiScoreAdjustment(setup);
 
       if (setup.isActionable) {
-        setup.rationale = `Confidence ${setup.score}% (${preferredSide}): 1D price (${formatMoney(dailyPrice)}) aligns with macro ${isDailyBullish ? "uptrend" : "downtrend"} vs 50-EMA (${formatMoney(dailyEma50)}), while ${cfg.triggerTf.toUpperCase()} RSI (${rsi14.toFixed(1)}) and ${volRatio.toFixed(2)}× volume confirm entry toward ${formatMoney(targetPrice)}.`;
+        setup.rationale = `Confidence ${setup.score}% (${snap.preferredSide}): 1D price (${formatMoney(snap.dailyPrice)}) aligns with macro ${snap.isDailyBullish ? "uptrend" : "downtrend"} vs 50-EMA (${formatMoney(snap.dailyEma50)}), while ${cfg.triggerTf.toUpperCase()} RSI (${snap.rsi14.toFixed(1)}) and ${snap.volRatio.toFixed(2)}× volume confirm entry toward ${formatMoney(snap.targetPrice)}.`;
       } else {
-        setup.rationale = `Confidence ${setup.score}% (< ${minScore}% threshold): Trend bias favors ${preferredSide}, waiting for ${preferredSide === "LONG" ? "deeper pullback toward 20-EMA / lower Bollinger Band" : "stronger bounce into 20-EMA / upper Bollinger Band"} to lift score.`;
+        setup.rationale = `Confidence ${setup.score}% (< ${minScore}% threshold): Trend bias favors ${snap.preferredSide}, waiting for ${snap.preferredSide === "LONG" ? "deeper pullback toward 20-EMA / lower Bollinger Band" : "stronger bounce into 20-EMA / upper Bollinger Band"} to lift score.`;
       }
 
       return setup;
@@ -1430,7 +1767,6 @@ Reply in strict JSON with exactly two keys:
         const dirClass = s.side === "LONG" ? "dir-long" : (s.side === "SHORT" ? "dir-short" : "dir-wait");
         const isLongBias = s.preferredSide === "LONG";
 
-        // Confidence Tier Styling
         const confTierClass = s.score >= 70 ? "conf-high" : (s.score >= 50 ? "conf-mid" : "conf-low");
         const gradeBadgeClass = s.score >= 70 ? "grade-high" : (s.score >= 50 ? "grade-mid" : "grade-low");
         const gradeLabel = s.score >= 80 ? "ULTRA HIGH" : (s.score >= 70 ? "SNIPER GRADE" : (s.score >= 50 ? "MODERATE" : "LOW / WAIT"));
