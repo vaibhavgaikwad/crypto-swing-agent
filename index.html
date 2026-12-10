@@ -25,11 +25,13 @@
     .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 24px; }
     .control-group { display: flex; flex-direction: column; gap: 4px; }
     label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; }
+    input[type="number"], select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; }
+    input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
     button { background: var(--accent); color: #0b0f19; font-weight: 700; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; transition: opacity 0.2s; }
     button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.35); }
     button.small { padding: 6px 10px; font-size: 0.78rem; }
     .status-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; }
     .live-pill { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem; }
@@ -72,6 +74,7 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: left; }
     th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr.selected-row { background: rgba(56, 189, 248, 0.08); }
     .status-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
     .status-target { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.35); }
     .status-sl { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.35); }
@@ -144,11 +147,12 @@
       <div class="history-header">
         <div>
           <h2 style="font-size: 1.15rem; font-weight: 700;">High-Probability Signal History & Live Win Rate (Latest 20)</h2>
-          <p style="font-size: 0.82rem; color: var(--muted);">Only verified signals are tracked against live Binance highs & lows to measure true strategy accuracy.</p>
+          <p style="font-size: 0.82rem; color: var(--muted);">Select rows using the checkboxes to delete specific entries, or update status between Open, Target, and SL.</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button id="checkOutcomesBtn" class="secondary small" onclick="evaluateHistoryOutcomes()">Refresh Live Results</button>
-          <button class="secondary small" onclick="clearHistory()">Clear History</button>
+          <button id="deleteSelectedBtn" class="danger small" onclick="deleteSelectedHistory()" disabled>Delete Selected (0)</button>
+          <button class="secondary small" onclick="clearHistory()">Clear All</button>
         </div>
       </div>
 
@@ -158,6 +162,9 @@
         <table>
           <thead>
             <tr>
+              <th style="width: 36px;">
+                <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this.checked)" title="Select All" />
+              </th>
               <th>Date & Time</th>
               <th>Pair (TF)</th>
               <th>Signal</th>
@@ -182,6 +189,7 @@
     let usdToInrRate = 84.5;
     let currentSetups = [];
     const candleCache = {};
+    const selectedIds = new Set();
 
     const PAIRS_CONFIG = {
       BTC_ETH: [
@@ -306,10 +314,8 @@
       const minScore = Number(document.getElementById("strictnessSelect").value) || 70;
       const dailyCloses = dailyCandles.map(c => c.close);
       const dailyEma50 = calcEMA(dailyCloses, 50).slice(-1)[0];
-      const dailyEma20 = calcEMA(dailyCloses, 20).slice(-1)[0];
       const dailyPrice = dailyCloses[dailyCloses.length - 1];
 
-      // Filter 1: Macro Trend Regime on 1D
       const isDailyBullish = dailyPrice > dailyEma50;
       const preferredSide = isDailyBullish ? "LONG" : "SHORT";
 
@@ -327,11 +333,9 @@
       const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
       const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
 
-      // Evaluate the 4 High-Win-Rate Filters
       let score = 0;
       const checks = [];
 
-      // Check 1: 1D Macro Trend Alignment (30 pts)
       const trendAligned = isDailyBullish ? (dailyPrice > dailyEma50) : (dailyPrice < dailyEma50);
       if (trendAligned) score += 30;
       checks.push({
@@ -339,7 +343,6 @@
         pass: trendAligned
       });
 
-      // Check 2: Pullback / Rubber-Band Band Zone or 20-EMA Value Zone (30 pts)
       let zonePass = false;
       if (preferredSide === "LONG") {
         zonePass = (last.low <= bb.lower * 1.008) || (last.low <= ema20 * 1.004 && cmp >= ema20 * 0.985);
@@ -352,7 +355,6 @@
         pass: zonePass
       });
 
-      // Check 3: RSI Momentum Reset / Exhaustion (20 pts)
       const rsiPass = preferredSide === "LONG" ? (rsi14 <= 44) : (rsi14 >= 56);
       if (rsiPass) score += 20;
       checks.push({
@@ -360,7 +362,6 @@
         pass: rsiPass
       });
 
-      // Check 4: Reversal Candle + Volume Confirmation (20 pts)
       const reversalCandle = preferredSide === "LONG"
         ? (last.close > last.open || last.close > prev.close)
         : (last.close < last.open || last.close < prev.close);
@@ -375,7 +376,6 @@
       const isActionable = score >= minScore;
       const side = isActionable ? preferredSide : "WAIT";
 
-      // High-Probability Stop & 1:1.6 Target Calibration
       let stopLoss, targetPrice, strategyName, rationale;
       if (preferredSide === "LONG") {
         stopLoss = cmp - (1.8 * atr14);
@@ -515,7 +515,7 @@
       }).join("");
     }
 
-    // --- History Management (Latest 20 Cap) ---
+    // --- History Management & Multi-Select Deletion ---
     function loadHistory() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -527,22 +527,54 @@
     }
 
     function saveHistory(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_HISTORY_ITEMS)));
+      const trimmed = list.slice(0, MAX_HISTORY_ITEMS);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+      const validIds = new Set(trimmed.map(item => item.id));
+      for (const id of Array.from(selectedIds)) {
+        if (!validIds.has(id)) selectedIds.delete(id);
+      }
       renderHistory();
+    }
+
+    function toggleRowSelection(id, isChecked) {
+      if (isChecked) selectedIds.add(id);
+      else selectedIds.delete(id);
+      renderHistory();
+    }
+
+    function toggleSelectAll(isChecked) {
+      const history = loadHistory();
+      selectedIds.clear();
+      if (isChecked) {
+        history.forEach(item => selectedIds.add(item.id));
+      }
+      renderHistory();
+    }
+
+    function deleteSelectedHistory() {
+      if (selectedIds.size === 0) return;
+      const remaining = loadHistory().filter(item => !selectedIds.has(item.id));
+      selectedIds.clear();
+      saveHistory(remaining);
+    }
+
+    function deleteSingleHistory(id) {
+      selectedIds.delete(id);
+      const remaining = loadHistory().filter(item => item.id !== id);
+      saveHistory(remaining);
     }
 
     function addSetupToHistory(setup) {
       const history = loadHistory();
       const sideToLog = setup.side === "WAIT" ? setup.preferredSide : setup.side;
 
-      // Avoid duplicate open trade for the exact same symbol + timeframe
       const alreadyOpen = history.find(
         h => h.symbol === setup.symbol && h.interval === setup.interval && h.status === "OPEN"
       );
       if (alreadyOpen) return;
 
       const record = {
-        id: `${setup.symbol}_${setup.interval}_${Date.now()}`,
+        id: `${setup.symbol}_${setup.interval}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         timestamp: Date.now(),
         dateStr: new Date().toLocaleDateString("en-IN"),
         timeStr: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
@@ -573,6 +605,7 @@
     }
 
     function clearHistory() {
+      selectedIds.clear();
       localStorage.removeItem(STORAGE_KEY);
       renderHistory();
     }
@@ -619,6 +652,13 @@
       const history = loadHistory();
       const tbody = document.getElementById("historyBody");
       const statsRow = document.getElementById("historyStats");
+      const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
+      const selectAllCheckbox = document.getElementById("selectAllCheckbox");
+
+      deleteSelectedBtn.textContent = `Delete Selected (${selectedIds.size})`;
+      deleteSelectedBtn.disabled = selectedIds.size === 0;
+      selectAllCheckbox.checked = history.length > 0 && history.every(item => selectedIds.has(item.id));
+      selectAllCheckbox.disabled = history.length === 0;
 
       const targetHits = history.filter(h => h.status === "TARGET_HIT").length;
       const slHits = history.filter(h => h.status === "STOPLOSS_HIT").length;
@@ -635,17 +675,21 @@
       `;
 
       if (!history.length) {
-        tbody.innerHTML = `<tr><td colspan="10" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring ≥ threshold are tracked here automatically.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring ≥ threshold are tracked here automatically.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = history.map(item => {
+        const isSelected = selectedIds.has(item.id);
         let badge = `<span class="status-pill status-open">OPEN</span>`;
         if (item.status === "TARGET_HIT") badge = `<span class="status-pill status-target">TARGET HIT</span>`;
         else if (item.status === "STOPLOSS_HIT") badge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
 
         return `
-          <tr>
+          <tr class="${isSelected ? "selected-row" : ""}">
+            <td>
+              <input type="checkbox" ${isSelected ? "checked" : ""} onchange="toggleRowSelection('${item.id}', this.checked)" />
+            </td>
             <td>${item.dateStr} <span style="color:var(--muted);font-size:0.78rem;">${item.timeStr}</span></td>
             <td><strong>${item.ticker}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${item.tfLabel})</span></td>
             <td><span class="dir-pill ${item.side === "SHORT" ? "dir-short" : "dir-long"}">${item.side}</span></td>
@@ -655,9 +699,11 @@
             <td style="color:var(--green);">${formatMoney(item.targetPrice)}</td>
             <td><strong>${formatMoney(item.latestPrice)}</strong></td>
             <td>${badge}</td>
-            <td>
-              <button class="secondary small" onclick="setManualOutcome('${item.id}', 'TARGET_HIT')">✓ Target</button>
-              <button class="secondary small" onclick="setManualOutcome('${item.id}', 'STOPLOSS_HIT')">✕ SL</button>
+            <td style="display:flex; gap:4px;">
+              <button class="secondary small" onclick="setManualOutcome('${item.id}', 'OPEN')" title="Reset to Open">↺ Open</button>
+              <button class="secondary small" onclick="setManualOutcome('${item.id}', 'TARGET_HIT')" title="Mark Target Hit">✓ Target</button>
+              <button class="secondary small" onclick="setManualOutcome('${item.id}', 'STOPLOSS_HIT')" title="Mark Stop-Loss Hit">✕ SL</button>
+              <button class="danger small" onclick="deleteSingleHistory('${item.id}')" title="Delete Row">🗑</button>
             </td>
           </tr>
         `;
@@ -695,7 +741,6 @@
       currentSetups = results;
 
       if (autoLog) {
-        // Only auto-log setups that actually pass the high-probability gatekeeper
         currentSetups.filter(s => s.isActionable).reverse().forEach(s => addSetupToHistory(s));
       }
 
