@@ -37,6 +37,7 @@
     .live-pill { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem; }
     .live-ok { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
     .live-err { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .timer-pill { background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.3); padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; margin-bottom: 40px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
     .card.wait-card { opacity: 0.85; border-style: dashed; }
@@ -127,6 +128,17 @@
         </select>
       </div>
       <div class="control-group">
+        <label>Auto-Refresh</label>
+        <select id="refreshIntervalSelect" onchange="updateRefreshInterval()">
+          <option value="5">Every 5 sec</option>
+          <option value="10">Every 10 sec</option>
+          <option value="15" selected>Every 15 sec (Default)</option>
+          <option value="30">Every 30 sec</option>
+          <option value="60">Every 1 min</option>
+          <option value="0">Off (Manual)</option>
+        </select>
+      </div>
+      <div class="control-group">
         <label>Currency</label>
         <select id="currencySelect" onchange="renderCards(); renderHistory();">
           <option value="USDT">USDT ($)</option>
@@ -135,11 +147,11 @@
       </div>
       <div class="control-group">
         <label>Capital (USDT)</label>
-        <input type="number" id="capitalInput" value="2500" step="100" style="width: 105px;" onchange="renderCards()" />
+        <input type="number" id="capitalInput" value="2500" step="100" style="width: 100px;" onchange="renderCards()" />
       </div>
       <div class="control-group">
         <label>Risk / Trade (%)</label>
-        <input type="number" id="riskInput" value="1.5" step="0.25" min="0.25" max="5" style="width: 85px;" onchange="renderCards()" />
+        <input type="number" id="riskInput" value="1.5" step="0.25" min="0.25" max="5" style="width: 80px;" onchange="renderCards()" />
       </div>
       <div class="control-group">
         <label>History Logging</label>
@@ -152,7 +164,10 @@
 
     <div class="status-bar">
       <span id="statusText">Running 1D + 4H multi-timeframe confluence check...</span>
-      <span id="modeBadge" class="live-pill live-ok">Feed: Initializing...</span>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        <span id="countdownBadge" class="timer-pill">Next refresh: 15s</span>
+        <span id="modeBadge" class="live-pill live-ok">Feed: Initializing...</span>
+      </div>
     </div>
 
     <div id="resultsGrid" class="grid"></div>
@@ -200,11 +215,17 @@
 
   <script>
     const STORAGE_KEY = "alphapulse_pro_crypto_history_v1";
+    const REFRESH_PREF_KEY = "alphapulse_refresh_interval_v1";
     const MAX_HISTORY_ITEMS = 20;
     let usdToInrRate = 84.5;
+    let lastFxFetchedAt = 0;
     let currentSetups = [];
     const candleCache = {};
     const selectedIds = new Set();
+
+    let isScanning = false;
+    let countdownSec = 15;
+    let countdownTimerId = null;
 
     const PAIRS_CONFIG = {
       BTC_ETH: [
@@ -222,6 +243,47 @@
       ]
     };
 
+    // --- Auto-Refresh Timer Management ---
+    function loadRefreshPref() {
+      const saved = localStorage.getItem(REFRESH_PREF_KEY);
+      if (saved !== null) {
+        document.getElementById("refreshIntervalSelect").value = saved;
+      }
+    }
+
+    function updateRefreshInterval() {
+      const val = document.getElementById("refreshIntervalSelect").value;
+      localStorage.setItem(REFRESH_PREF_KEY, val);
+      startAutoRefreshLoop();
+    }
+
+    function startAutoRefreshLoop() {
+      if (countdownTimerId) clearInterval(countdownTimerId);
+      const intervalSec = Number(document.getElementById("refreshIntervalSelect").value);
+      const badge = document.getElementById("countdownBadge");
+
+      if (!intervalSec || intervalSec <= 0) {
+        badge.textContent = "Auto-refresh: Off";
+        return;
+      }
+
+      countdownSec = intervalSec;
+      badge.textContent = `Next refresh: ${countdownSec}s`;
+
+      countdownTimerId = setInterval(() => {
+        if (isScanning) {
+          badge.textContent = "Refreshing...";
+          return;
+        }
+        countdownSec--;
+        if (countdownSec <= 0) {
+          countdownSec = intervalSec;
+          runHighProbScreener();
+        }
+        badge.textContent = `Next refresh: ${countdownSec}s`;
+      }, 1000);
+    }
+
     function formatMoney(usdtValue) {
       const currency = document.getElementById("currencySelect").value;
       if (currency === "INR") {
@@ -235,16 +297,21 @@
     }
 
     async function updateUsdInrRate() {
+      if (Date.now() - lastFxFetchedAt < 300000) return; // Refresh FX rate every 5 min
       try {
         const res = await fetch("https://open.er-api.com/v6/latest/USD");
         const data = await res.json();
-        if (data?.rates?.INR) usdToInrRate = Number(data.rates.INR);
+        if (data?.rates?.INR) {
+          usdToInrRate = Number(data.rates.INR);
+          lastFxFetchedAt = Date.now();
+        }
       } catch {}
     }
 
     async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
       const cacheKey = `${symbol}_${interval}`;
-      if (candleCache[cacheKey] && Date.now() - candleCache[cacheKey].fetchedAt < 30000) {
+      const ttl = interval === "1d" ? 60000 : 3000; // 3s cache for trigger TFs so 5s refresh fetches fresh ticks
+      if (candleCache[cacheKey] && Date.now() - candleCache[cacheKey].fetchedAt < ttl) {
         return candleCache[cacheKey].data;
       }
 
@@ -751,6 +818,9 @@
     }
 
     async function runHighProbScreener() {
+      if (isScanning) return;
+      isScanning = true;
+
       const btn = document.getElementById("scanBtn");
       const status = document.getElementById("statusText");
       const modeBadge = document.getElementById("modeBadge");
@@ -760,7 +830,6 @@
 
       btn.disabled = true;
       btn.textContent = "Analyzing 1D + 4H...";
-      status.textContent = "Checking 1D macro trend & 4H/1H Bollinger-RSI triggers on Binance...";
 
       await updateUsdInrRate();
 
@@ -801,6 +870,11 @@
       renderHistory();
       btn.disabled = false;
       btn.textContent = "Scan High-Prob Setups";
+      isScanning = false;
+
+      // Reset countdown cleanly after manual or scheduled scan finishes
+      const intervalSec = Number(document.getElementById("refreshIntervalSelect").value);
+      if (intervalSec > 0) countdownSec = intervalSec;
     }
 
     function exportCSV() {
@@ -819,8 +893,10 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      loadRefreshPref();
       renderHistory();
       runHighProbScreener();
+      startAutoRefreshLoop();
     });
   </script>
 </body>
