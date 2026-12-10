@@ -1,12 +1,12 @@
 // ============================================================================
-// strategies.js — Pure Quantitative Indicators & 4 Selectable Swing Strategies
+// strategies.js — Pure Quantitative Indicators, Market Regime Detector & 4 Strategies
 // ============================================================================
 
 const STRATEGY_CATALOG = {
   CURRENT_HYBRID: {
     id: "CURRENT_HYBRID",
     shortName: "ADX+VWAP / BB Snap",
-    label: "1. Current: ADX(≥22)+VWAP / BB Snap (Default)"
+    label: "1. ADX(≥22)+VWAP / BB Snap (Hybrid)"
   },
   MACD_EMA_TREND: {
     id: "MACD_EMA_TREND",
@@ -18,10 +18,10 @@ const STRATEGY_CATALOG = {
     shortName: "BB(2.2) + RSI Extreme",
     label: "3. Rubber-Band Snap: BB(2.2) + RSI Extreme (1.10R)"
   },
-  DONCHIAN_BREAKOUT: {
-    id: "DONCHIAN_BREAKOUT",
-    shortName: "Donchian + ADX Breakout",
-    label: "4. Volatility Breakout: 20-Bar Donchian + ADX (1.80R)"
+  SQUEEZE_RUNNER: {
+    id: "SQUEEZE_RUNNER",
+    shortName: "Squeeze Breakout + Partial Runner",
+    label: "4. Squeeze Breakout + Partial Runner (50% @ 1R + 50% @ 2.2R)"
   }
 };
 
@@ -137,7 +137,60 @@ function calcATR(candles, period = 14) {
 }
 
 // ============================================================================
-// STRATEGY 1 (CURRENT): ADX(>=22)+VWAP on 30m / BB Snap on 1H & 4H
+// MARKET REGIME ANALYZER (Runs Once When Page Loads / Refreshes)
+// ============================================================================
+function recommendBestStrategyForMarket(btc4h, eth4h, btc1d, eth1d) {
+  const btcCloses4h = btc4h.map(c => c.close);
+  const ethCloses4h = eth4h.map(c => c.close);
+  const ethCloses1d = eth1d.map(c => c.close);
+
+  const btcAdx = calcADX(btc4h, 14);
+  const ethAdx = calcADX(eth4h, 14);
+  const avgAdx = (btcAdx + ethAdx) / 2;
+
+  const ethRsi4h = calcRSI(ethCloses4h, 14);
+  const ethRsi1d = calcRSI(ethCloses1d, 14);
+  const ethEma20_1d = calcEMA(ethCloses1d, 20).slice(-1)[0];
+  const ethEma50_1d = calcEMA(ethCloses1d, 50).slice(-1)[0];
+  const ethPrice = ethCloses1d[ethCloses1d.length - 1];
+
+  // Check if Bollinger bandwidth is compressed (volatility squeeze condition)
+  const ethBb = calcBollinger(ethCloses4h, 20, 2.0);
+  const bbWidthPct = ((ethBb.upper - ethBb.lower) / ethBb.middle) * 100;
+
+  // Regime 1: Volatility Compression / Breakout Expansion (Squeeze + Rising ADX)
+  if (bbWidthPct < 4.5 && avgAdx >= 20) {
+    return {
+      strategyId: "SQUEEZE_RUNNER",
+      regimeLabel: `Squeeze Expansion (BBW ${bbWidthPct.toFixed(1)}% • ADX ${avgAdx.toFixed(0)})`
+    };
+  }
+
+  // Regime 2: Oversold / Overbought Range or Macro Downtrend Counter-Bounce (like RSI < 36 or < 1D 50-EMA)
+  if (ethRsi1d <= 36 || ethRsi4h <= 35 || (ethPrice < ethEma50_1d && avgAdx < 26)) {
+    return {
+      strategyId: "BB_RSI_REVERSION",
+      regimeLabel: `Oversold/Range Snap (1D RSI ${ethRsi1d.toFixed(0)} • ADX ${avgAdx.toFixed(0)})`
+    };
+  }
+
+  // Regime 3: Strong Directional Trend (ADX >= 26 & Price aligned with 1D 20/50 EMA)
+  if (avgAdx >= 26 && ((ethPrice > ethEma20_1d && ethEma20_1d > ethEma50_1d) || (ethPrice < ethEma20_1d && ethEma20_1d < ethEma50_1d))) {
+    return {
+      strategyId: "MACD_EMA_TREND",
+      regimeLabel: `Strong Trend (ADX ${avgAdx.toFixed(0)} • EMA Aligned)`
+    };
+  }
+
+  // Regime 4: Mixed / Multi-Timeframe Chop -> Hybrid ADX+VWAP / BB Snap
+  return {
+    strategyId: "CURRENT_HYBRID",
+    regimeLabel: `Mixed Regime (ADX ${avgAdx.toFixed(0)} • Hybrid Filter)`
+  };
+}
+
+// ============================================================================
+// STRATEGY 1: ADX(>=22)+VWAP on 30m / BB Snap on 1H & 4H
 // ============================================================================
 function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
   const dailyCloses = dailyCandlesSlice.map(c => c.close);
@@ -247,6 +300,7 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
       rrMult,
       atrMult,
       beTriggerR,
+      partialTakeProfitR: null,
       cmp,
       stopLoss,
       targetPrice,
@@ -367,6 +421,7 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
     rrMult,
     atrMult,
     beTriggerR,
+    partialTakeProfitR: null,
     cmp,
     stopLoss,
     targetPrice,
@@ -476,6 +531,7 @@ function evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice) {
     rrMult,
     atrMult,
     beTriggerR,
+    partialTakeProfitR: null,
     cmp,
     stopLoss,
     targetPrice,
@@ -576,6 +632,7 @@ function evalStrategyBbRsiReversion(triggerCandlesSlice) {
     rrMult,
     atrMult,
     beTriggerR,
+    partialTakeProfitR: null,
     cmp,
     stopLoss,
     targetPrice,
@@ -594,9 +651,9 @@ function evalStrategyBbRsiReversion(triggerCandlesSlice) {
 }
 
 // ============================================================================
-// STRATEGY 4: 20-Bar Donchian Channel Volatility Breakout + ADX (1.80R)
+// STRATEGY 4 (UPGRADED): Volatility Squeeze Breakout + Partial Runner (50% @ 1.0R + 50% @ 2.2R)
 // ============================================================================
-function evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice) {
+function evalStrategySqueezeRunner(triggerCandlesSlice, dailyCandlesSlice) {
   const dailyCloses = dailyCandlesSlice.map(c => c.close);
   const dailyEma50 = calcEMA(dailyCloses, 50).slice(-1)[0];
   const dailyPrice = dailyCloses[dailyCloses.length - 1];
@@ -604,67 +661,96 @@ function evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice) {
   const closes = triggerCandlesSlice.map(c => c.close);
   const volumes = triggerCandlesSlice.map(c => c.volume);
   const last = triggerCandlesSlice[triggerCandlesSlice.length - 1];
-  const prior20 = triggerCandlesSlice.slice(-21, -1);
+  const prev = triggerCandlesSlice[triggerCandlesSlice.length - 2];
   const cmp = last.close;
 
   const ema20Series = calcEMA(closes, 20);
-  const highest20 = Math.max(...prior20.map(c => c.high));
-  const lowest20 = Math.min(...prior20.map(c => c.low));
-  const midChannel = (highest20 + lowest20) / 2;
+  const ema20 = ema20Series[ema20Series.length - 1];
+  const ema50 = calcEMA(closes, Math.min(50, closes.length)).slice(-1)[0];
+  const bb = calcBollinger(closes, 20, 2.0);
+  const bbPrev = calcBollinger(closes.slice(0, -1), 20, 2.0);
+
+  // Measure volatility squeeze over prior 10 bars
+  const priorSlice = triggerCandlesSlice.slice(-12, -1);
+  const priorHigh = Math.max(...priorSlice.map(c => c.high));
+  const priorLow = Math.min(...priorSlice.map(c => c.low));
+  const bbWidthPct = ((bbPrev.upper - bbPrev.lower) / bbPrev.middle) * 100;
 
   const adx14 = calcADX(triggerCandlesSlice, 14);
+  const adxPrev = calcADX(triggerCandlesSlice.slice(0, -2), 14);
   const rsi14 = calcRSI(closes, 14);
   const atr14 = calcATR(triggerCandlesSlice, 14);
   const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
   const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
 
-  const preferredSide = cmp >= midChannel ? "LONG" : "SHORT";
+  // Direction follows 20/50 EMA + breakout side
+  const preferredSide = (cmp >= ema20 && ema20 >= ema50 * 0.996) ? "LONG" : "SHORT";
 
+  // Pillar 1: Squeeze Compression + Range Breakout (0–30 pts)
   let breakPts = 0;
   let brokeOut = false;
+  const hasSqueeze = bbWidthPct <= 5.5;
   if (preferredSide === "LONG") {
-    brokeOut = cmp > highest20;
-    if (brokeOut) breakPts = 35;
-    else if (cmp >= highest20 * 0.996) breakPts = 22;
-    else breakPts = 5;
+    brokeOut = cmp > priorHigh && cmp > bbPrev.upper * 0.998;
+    if (brokeOut && hasSqueeze) breakPts = 30;
+    else if (brokeOut) breakPts = 24;
+    else if (cmp >= priorHigh * 0.996) breakPts = 14;
   } else {
-    brokeOut = cmp < lowest20;
-    if (brokeOut) breakPts = 35;
-    else if (cmp <= lowest20 * 1.004) breakPts = 22;
-    else breakPts = 5;
+    brokeOut = cmp < priorLow && cmp < bbPrev.lower * 1.002;
+    if (brokeOut && hasSqueeze) breakPts = 30;
+    else if (brokeOut) breakPts = 24;
+    else if (cmp <= priorLow * 1.004) breakPts = 14;
   }
 
-  const adxPts = adx14 >= 25 ? 25 : (adx14 >= 20 ? 18 : 6);
-  const volPts = volRatio >= 1.35 ? 25 : (volRatio >= 1.1 ? 18 : 5);
-  const macroAligned = preferredSide === "LONG" ? dailyPrice >= dailyEma50 : dailyPrice <= dailyEma50;
-  const macroPts = macroAligned ? 15 : 5;
+  // Pillar 2: ADX(14) Trend Expansion (ADX >= 22 & Rising) (0–25 pts)
+  let adxPts = 0;
+  const adxRising = adx14 >= 22 && adx14 >= adxPrev - 0.5;
+  if (adx14 >= 25 && adx14 > adxPrev) adxPts = 25;
+  else if (adxRising) adxPts = 20;
+  else adxPts = 6;
 
-  let baseScore = Math.min(100, breakPts + adxPts + volPts + macroPts);
-  if (!brokeOut) baseScore = Math.min(60, baseScore);
+  // Pillar 3: Institutional Breakout Volume Surge (0–25 pts)
+  let volPts = 0;
+  if (volRatio >= 1.35) volPts = 25;
+  else if (volRatio >= 1.15) volPts = 20;
+  else if (volRatio >= 0.95) volPts = 10;
+  else volPts = 3;
 
-  const atrMult = 2.0;
-  const rrMult = 1.80;
-  const beTriggerR = 1.10;
+  // Pillar 4: Dual Trend & Momentum Confirmation (0–20 pts)
+  const macroAligned = preferredSide === "LONG" ? (dailyPrice >= dailyEma50 * 0.98 && rsi14 >= 52 && rsi14 <= 74) : (dailyPrice <= dailyEma50 * 1.02 && rsi14 <= 48 && rsi14 >= 26);
+  const candleStrong = preferredSide === "LONG" ? (last.close > last.open && last.close > prev.high) : (last.close < last.open && last.close < prev.low);
+  let trendPts = (macroAligned ? 12 : 4) + (candleStrong ? 8 : 0);
+
+  let baseScore = Math.min(100, breakPts + adxPts + volPts + trendPts);
+  if (!brokeOut || !adxRising) baseScore = Math.min(62, baseScore);
+
+  // Partial Runner Calibration:
+  // 2.1x ATR Stop | Locks 50% Profit + Breakeven Stop at +1.0R | Trails remaining 50% to 2.2R
+  const atrMult = 2.1;
+  const rrMult = 2.20;
+  const beTriggerR = 1.00;
+  const partialTakeProfitR = 1.00;
 
   let stopLoss, targetPrice;
   if (preferredSide === "LONG") {
-    stopLoss = cmp - (atrMult * atr14);
+    stopLoss = Math.min(cmp - (atrMult * atr14), ema20 - (0.5 * atr14));
     const risk = Math.max(cmp * 0.004, cmp - stopLoss);
     targetPrice = cmp + (rrMult * risk);
   } else {
-    stopLoss = cmp + (atrMult * atr14);
+    stopLoss = Math.max(cmp + (atrMult * atr14), ema20 + (0.5 * atr14));
     const risk = Math.max(cmp * 0.004, stopLoss - cmp);
     targetPrice = cmp - (rrMult * risk);
   }
 
   return {
-    strategyId: "DONCHIAN_BREAKOUT",
-    strategyName: "20-Bar Donchian Breakout (1.80R)",
+    strategyId: "SQUEEZE_RUNNER",
+    strategyName: "Squeeze Breakout + Partial Runner (2.2R)",
     preferredSide,
     baseScore,
     rrMult,
     atrMult,
     beTriggerR,
+    partialTakeProfitR,
     cmp,
     stopLoss,
     targetPrice,
@@ -672,13 +758,13 @@ function evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice) {
     volRatio,
     emaSeries: ema20Series,
     checks: [
-      { label: preferredSide === "LONG" ? "20-Bar High Breakout" : "20-Bar Low Breakdown", pts: `${breakPts}/35`, pass: brokeOut },
-      { label: `ADX(14): ${adx14.toFixed(1)}`, pts: `${adxPts}/25`, pass: adxPts >= 18 },
-      { label: `Breakout Vol (${volRatio.toFixed(2)}×)`, pts: `${volPts}/25`, pass: volPts >= 18 },
-      { label: "1D Macro Alignment", pts: `${macroPts}/15`, pass: macroAligned }
+      { label: preferredSide === "LONG" ? "Squeeze High Breakout" : "Squeeze Low Breakdown", pts: `${breakPts}/30`, pass: brokeOut },
+      { label: `ADX(14): ${adx14.toFixed(1)} ${adxRising ? "(Rising)" : "(Flat)"}`, pts: `${adxPts}/25`, pass: adxPts >= 20 },
+      { label: `Surge Vol (${volRatio.toFixed(2)}×)`, pts: `${volPts}/25`, pass: volPts >= 20 },
+      { label: "50% @ 1R + 50% @ 2.2R", pts: `${trendPts}/20`, pass: trendPts >= 16 }
     ],
-    activeSummary: `Donchian 20-bar ${preferredSide} breakout (${baseScore}%): Cleared channel boundary on ${volRatio.toFixed(2)}× volume with ADX at ${adx14.toFixed(1)} targeting 1.80R.`,
-    waitSummary: `Waiting for decisive close beyond the 20-bar Donchian channel (${preferredSide === "LONG" ? highest20.toFixed(2) : lowest20.toFixed(2)}) with volume surge.`
+    activeSummary: `Squeeze ${preferredSide} breakout (${baseScore}%): Volatility compression resolved on ${volRatio.toFixed(2)}× volume with ADX at ${adx14.toFixed(1)}. Locks 50% profit + BE at 1.0R, runners target 2.2R.`,
+    waitSummary: `Waiting for volatility squeeze breakout beyond ${preferredSide === "LONG" ? priorHigh.toFixed(2) : priorLow.toFixed(2)} with rising ADX ≥ 22 & ≥ 1.15× volume.`
   };
 }
 
@@ -691,8 +777,9 @@ function evaluateSelectedStrategy(strategyId, triggerCandlesSlice, dailyCandlesS
       return evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice);
     case "BB_RSI_REVERSION":
       return evalStrategyBbRsiReversion(triggerCandlesSlice);
+    case "SQUEEZE_RUNNER":
     case "DONCHIAN_BREAKOUT":
-      return evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice);
+      return evalStrategySqueezeRunner(triggerCandlesSlice, dailyCandlesSlice);
     case "CURRENT_HYBRID":
     default:
       return evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, triggerTf);
