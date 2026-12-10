@@ -1,10 +1,9 @@
 // ============================================================================
-// app.js — Multi-Exchange Live Feed (Bybit + CryptoCompare + Binance), AI & Backtester
+// app.js — Multi-Exchange Live Feed, Page-Load Market Regime Picker & Backtester
 // ============================================================================
 
 const STORAGE_KEY = "alphapulse_pro_crypto_history_v2";
 const REFRESH_PREF_KEY = "alphapulse_refresh_interval_v2";
-const STRATEGY_PREF_KEY = "alphapulse_selected_strategy_v1";
 const AI_KEY_PREF = "alphapulse_gemini_api_key_v1";
 const AI_MODE_PREF = "alphapulse_gemini_mode_v1";
 const MAX_HISTORY_ITEMS = 20;
@@ -57,10 +56,6 @@ function loadPrefs() {
   const savedRefresh = localStorage.getItem(REFRESH_PREF_KEY);
   document.getElementById("refreshIntervalSelect").value = savedRefresh !== null ? savedRefresh : "0";
 
-  const savedStrategy = localStorage.getItem(STRATEGY_PREF_KEY) || "CURRENT_HYBRID";
-  document.getElementById("strategySelect").value = savedStrategy;
-  document.getElementById("btStrategySelect").value = savedStrategy;
-
   const savedKey = localStorage.getItem(AI_KEY_PREF) || "";
   document.getElementById("geminiKeyInput").value = savedKey;
 
@@ -70,16 +65,36 @@ function loadPrefs() {
   updateAiStatusBadge();
 }
 
+// Runs ONLY once when the page loads / browser refreshes
+async function autoSelectBestStrategyOnPageRefresh() {
+  const regimeBadge = document.getElementById("regimeBadge");
+  try {
+    const [btc4h, eth4h, btc1d, eth1d] = await Promise.all([
+      fetchBinanceCandles("BTCUSDT", "4h", 90),
+      fetchBinanceCandles("ETHUSDT", "4h", 90),
+      fetchBinanceCandles("BTCUSDT", "1d", 90),
+      fetchBinanceCandles("ETHUSDT", "1d", 90)
+    ]);
+
+    const rec = recommendBestStrategyForMarket(btc4h, eth4h, btc1d, eth1d);
+    document.getElementById("strategySelect").value = rec.strategyId;
+    document.getElementById("btStrategySelect").value = rec.strategyId;
+    regimeBadge.textContent = `Market: ${rec.regimeLabel}`;
+  } catch {
+    document.getElementById("strategySelect").value = "CURRENT_HYBRID";
+    document.getElementById("btStrategySelect").value = "CURRENT_HYBRID";
+    regimeBadge.textContent = "Market: Hybrid Default";
+  }
+}
+
 function onStrategyFilterChange() {
   const stratId = document.getElementById("strategySelect").value;
-  localStorage.setItem(STRATEGY_PREF_KEY, stratId);
   document.getElementById("btStrategySelect").value = stratId;
   runHighProbScreener();
 }
 
 function syncTopStrategyFromBacktest() {
   const stratId = document.getElementById("btStrategySelect").value;
-  localStorage.setItem(STRATEGY_PREF_KEY, stratId);
   document.getElementById("strategySelect").value = stratId;
   runHighProbScreener();
 }
@@ -193,7 +208,7 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   const intervalMsMap = { "30m": 1800000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
   const barMs = intervalMsMap[interval] || 3600000;
 
-  // 1. Try Bybit V5 Public Market API (Fast, unblocked in India, full CORS support)
+  // 1. Bybit V5 Public Spot API (Fast, unblocked in India, full CORS)
   try {
     const bybitIntervalMap = { "30m": "30", "1h": "60", "4h": "240", "1d": "D" };
     const bInt = bybitIntervalMap[interval] || "60";
@@ -203,7 +218,6 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
       const json = await res.json();
       const list = json?.result?.list;
       if (Array.isArray(list) && list.length >= 55) {
-        // Bybit returns newest first, so reverse to chronological order
         const candles = list.slice().reverse().map(k => ({
           openTime: Number(k[0]),
           open: Number(k[1]),
@@ -220,7 +234,7 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
     }
   } catch {}
 
-  // 2. Try Binance Data Vision & Standard Endpoints
+  // 2. Binance Data Vision & Standard Endpoints
   const binanceUrls = [
     `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
     `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
@@ -248,7 +262,7 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
     } catch {}
   }
 
-  // 3. Try CryptoCompare Public API Fallback
+  // 3. CryptoCompare Public API Fallback
   try {
     const fsym = symbol.replace("USDT", "");
     const ccConfig = {
@@ -283,7 +297,7 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   throw new Error(`All public market feeds unreachable for ${symbol} ${interval}`);
 }
 
-// --- Historical Backtesting Engine (Runs Any of the 4 Strategies) ---
+// --- Historical Backtesting Engine (Supports Partial Profit Split + Trailing Runners) ---
 async function runStrategyBacktest() {
   const btn = document.getElementById("runBacktestBtn");
   const statusEl = document.getElementById("btStatusText");
@@ -325,38 +339,70 @@ async function runStrategyBacktest() {
 
         if (activeTrade.side === "LONG") {
           if (bar.low <= activeTrade.currentStop) {
-            exitReason = activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT";
+            exitReason = activeTrade.partialBooked ? "PARTIAL_RUNNER_BE" : (activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT");
             exitPrice = activeTrade.currentStop;
-          } else if (bar.high >= activeTrade.targetPrice) {
-            exitReason = "TARGET_HIT";
-            exitPrice = activeTrade.targetPrice;
-          } else if (useBreakeven && !activeTrade.beLocked) {
-            const beTrigger = activeTrade.entryPrice + (activeTrade.beTriggerR * activeTrade.initialRisk);
-            if (bar.high >= beTrigger) {
-              activeTrade.currentStop = activeTrade.entryPrice * (1 + roundTripFee + 0.0005);
-              activeTrade.beLocked = true;
+          } else {
+            // Check 50% partial take-profit at 1.0R if strategy uses partial runners
+            if (activeTrade.partialTakeProfitR && !activeTrade.partialBooked) {
+              const tp1 = activeTrade.entryPrice + (activeTrade.partialTakeProfitR * activeTrade.initialRisk);
+              if (bar.high >= tp1) {
+                activeTrade.partialBooked = true;
+                activeTrade.tp1Price = tp1;
+                activeTrade.currentStop = activeTrade.entryPrice * (1 + roundTripFee + 0.0005);
+                activeTrade.beLocked = true;
+              }
+            }
+            if (bar.high >= activeTrade.targetPrice) {
+              exitReason = "TARGET_HIT";
+              exitPrice = activeTrade.targetPrice;
+            } else if (useBreakeven && !activeTrade.beLocked) {
+              const beTrigger = activeTrade.entryPrice + (activeTrade.beTriggerR * activeTrade.initialRisk);
+              if (bar.high >= beTrigger) {
+                activeTrade.currentStop = activeTrade.entryPrice * (1 + roundTripFee + 0.0005);
+                activeTrade.beLocked = true;
+              }
             }
           }
         } else {
           if (bar.high >= activeTrade.currentStop) {
-            exitReason = activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT";
+            exitReason = activeTrade.partialBooked ? "PARTIAL_RUNNER_BE" : (activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT");
             exitPrice = activeTrade.currentStop;
-          } else if (bar.low <= activeTrade.targetPrice) {
-            exitReason = "TARGET_HIT";
-            exitPrice = activeTrade.targetPrice;
-          } else if (useBreakeven && !activeTrade.beLocked) {
-            const beTrigger = activeTrade.entryPrice - (activeTrade.beTriggerR * activeTrade.initialRisk);
-            if (bar.low <= beTrigger) {
-              activeTrade.currentStop = activeTrade.entryPrice * (1 - roundTripFee - 0.0005);
-              activeTrade.beLocked = true;
+          } else {
+            if (activeTrade.partialTakeProfitR && !activeTrade.partialBooked) {
+              const tp1 = activeTrade.entryPrice - (activeTrade.partialTakeProfitR * activeTrade.initialRisk);
+              if (bar.low <= tp1) {
+                activeTrade.partialBooked = true;
+                activeTrade.tp1Price = tp1;
+                activeTrade.currentStop = activeTrade.entryPrice * (1 - roundTripFee - 0.0005);
+                activeTrade.beLocked = true;
+              }
+            }
+            if (bar.low <= activeTrade.targetPrice) {
+              exitReason = "TARGET_HIT";
+              exitPrice = activeTrade.targetPrice;
+            } else if (useBreakeven && !activeTrade.beLocked) {
+              const beTrigger = activeTrade.entryPrice - (activeTrade.beTriggerR * activeTrade.initialRisk);
+              if (bar.low <= beTrigger) {
+                activeTrade.currentStop = activeTrade.entryPrice * (1 - roundTripFee - 0.0005);
+                activeTrade.beLocked = true;
+              }
             }
           }
         }
 
         if (exitReason) {
-          const rawReturnPct = activeTrade.side === "LONG"
-            ? (exitPrice - activeTrade.entryPrice) / activeTrade.entryPrice
-            : (activeTrade.entryPrice - exitPrice) / activeTrade.entryPrice;
+          const calcSideRet = (px) => activeTrade.side === "LONG"
+            ? (px - activeTrade.entryPrice) / activeTrade.entryPrice
+            : (activeTrade.entryPrice - px) / activeTrade.entryPrice;
+
+          let rawReturnPct;
+          if (activeTrade.partialBooked) {
+            // 50% closed at TP1 (+1.0R) + 50% closed at final exitPrice
+            rawReturnPct = 0.5 * calcSideRet(activeTrade.tp1Price) + 0.5 * calcSideRet(exitPrice);
+          } else {
+            rawReturnPct = calcSideRet(exitPrice);
+          }
+
           const netReturnPct = rawReturnPct - roundTripFee;
           const dollarPnl = activeTrade.notional * netReturnPct;
           equity += dollarPnl;
@@ -407,6 +453,9 @@ async function runStrategyBacktest() {
           targetPrice: snap.targetPrice,
           initialRisk: riskPerUnit,
           beTriggerR: snap.beTriggerR,
+          partialTakeProfitR: snap.partialTakeProfitR || null,
+          partialBooked: false,
+          tp1Price: null,
           beLocked: false,
           notional
         };
@@ -466,14 +515,14 @@ function renderBacktestResults() {
   const tbody = document.getElementById("btTradesBody");
 
   const closedTrades = trades.filter(t => t.outcome !== "OPEN_END");
-  const wins = closedTrades.filter(t => t.outcome === "TARGET_HIT");
+  const wins = closedTrades.filter(t => t.outcome === "TARGET_HIT" || t.outcome === "PARTIAL_RUNNER_BE");
   const beExits = closedTrades.filter(t => t.outcome === "BREAKEVEN_EXIT");
   const losses = closedTrades.filter(t => t.outcome === "STOPLOSS_HIT");
 
   const nonLossRate = closedTrades.length > 0
     ? (((wins.length + beExits.length) / closedTrades.length) * 100).toFixed(1) + "%"
     : "—";
-  const strictTargetRate = closedTrades.length > 0
+  const strictWinRate = closedTrades.length > 0
     ? ((wins.length / closedTrades.length) * 100).toFixed(1) + "%"
     : "—";
 
@@ -483,12 +532,12 @@ function renderBacktestResults() {
   const totalReturnPct = (((finalEquity - startCapital) / startCapital) * 100).toFixed(2);
 
   const stratLabel = STRATEGY_CATALOG[strategyId]?.shortName || strategyId;
-  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> using <strong>${stratLabel}</strong> from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${beExits.length} Breakeven, ${losses.length} SL).`;
+  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> using <strong>${stratLabel}</strong> from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Profitable, ${beExits.length} Breakeven, ${losses.length} SL).`;
 
   statsRow.innerHTML = `
     <div class="stat-chip accuracy-chip"><span>Win / Non-Loss Rate:</span> <strong class="accuracy-value">${nonLossRate}</strong></div>
-    <div class="stat-chip"><span>Target Hit Rate:</span> <strong style="color: var(--green);">${strictTargetRate}</strong></div>
-    <div class="stat-chip"><span>Trades (TP/BE/SL):</span> <strong>${wins.length} / ${beExits.length} / ${losses.length}</strong></div>
+    <div class="stat-chip"><span>Profitable Trade %:</span> <strong style="color: var(--green);">${strictWinRate}</strong></div>
+    <div class="stat-chip"><span>Trades (Win/BE/SL):</span> <strong>${wins.length} / ${beExits.length} / ${losses.length}</strong></div>
     <div class="stat-chip"><span>Profit Factor:</span> <strong style="color: var(--accent);">${profitFactor}</strong></div>
     <div class="stat-chip"><span>Net Return:</span> <strong style="color: ${Number(totalReturnPct) >= 0 ? "var(--green)" : "var(--red)"};">${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%</strong></div>
     <div class="stat-chip"><span>End Equity:</span> <strong>${formatMoney(finalEquity)}</strong></div>
@@ -505,8 +554,9 @@ function renderBacktestResults() {
     const entryDate = new Date(t.entryTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     const exitDate = new Date(t.exitTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     let outcomeBadge = `<span class="status-pill status-open">STILL OPEN</span>`;
-    if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">TARGET HIT</span>`;
-    else if (t.outcome === "BREAKEVEN_EXIT") outcomeBadge = `<span class="status-pill status-be">BREAKEVEN (+0.05%)</span>`;
+    if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">FULL TARGET HIT</span>`;
+    else if (t.outcome === "PARTIAL_RUNNER_BE") outcomeBadge = `<span class="status-pill status-target">TP1 (50%) + BE</span>`;
+    else if (t.outcome === "BREAKEVEN_EXIT") outcomeBadge = `<span class="status-pill status-be">BREAKEVEN</span>`;
     else if (t.outcome === "STOPLOSS_HIT") outcomeBadge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
 
     return `
@@ -1152,9 +1202,10 @@ function exportCSV() {
   a.click();
 }
 
-window.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", async () => {
   loadPrefs();
   renderHistory();
+  await autoSelectBestStrategyOnPageRefresh(); // Runs ONLY once when the page loads/refreshes
   runHighProbScreener();
   startAutoRefreshLoop();
 });
