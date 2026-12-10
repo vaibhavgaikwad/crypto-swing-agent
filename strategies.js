@@ -27,6 +27,7 @@ const STRATEGY_CATALOG = {
 
 // --- Technical Indicator Math Helpers ---
 function calcEMA(prices, period) {
+  if (!prices || !prices.length) return [0];
   const k = 2 / (period + 1);
   const ema = [prices[0]];
   for (let i = 1; i < prices.length; i++) {
@@ -36,6 +37,7 @@ function calcEMA(prices, period) {
 }
 
 function calcSMA(prices, period) {
+  if (!prices || !prices.length) return 0;
   const len = Math.min(prices.length, period);
   const slice = prices.slice(-len);
   return slice.reduce((a, b) => a + b, 0) / len;
@@ -47,8 +49,8 @@ function calcRollingVWAP(candles, period = 24) {
   let volSum = 0;
   for (const c of slice) {
     const typicalPrice = (c.high + c.low + c.close) / 3;
-    pvSum += typicalPrice * c.volume;
-    volSum += c.volume;
+    pvSum += typicalPrice * (c.volume || 1);
+    volSum += (c.volume || 1);
   }
   return volSum > 0 ? pvSum / volSum : slice[slice.length - 1].close;
 }
@@ -135,7 +137,7 @@ function calcATR(candles, period = 14) {
 }
 
 // ============================================================================
-// STRATEGY 1 (CURRENT — KEPT UNCHANGED): ADX(>=22)+VWAP on 30m / BB Snap on 1H & 4H
+// STRATEGY 1 (CURRENT): ADX(>=22)+VWAP on 30m / BB Snap on 1H & 4H
 // ============================================================================
 function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
   const dailyCloses = dailyCandlesSlice.map(c => c.close);
@@ -408,7 +410,6 @@ function evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice) {
   const isBullTrend = ema20 > ema50;
   const preferredSide = isBullTrend ? "LONG" : "SHORT";
 
-  // Pillar 1: 20/50 EMA + 1D Trend Alignment (0–30 pts)
   let trendPts = 0;
   const dailyAligned = preferredSide === "LONG" ? dailyPrice >= dailyEma50 : dailyPrice <= dailyEma50;
   const priceAligned = preferredSide === "LONG" ? cmp > ema50 : cmp < ema50;
@@ -416,7 +417,6 @@ function evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice) {
   else if (priceAligned) trendPts = 22;
   else trendPts = 6;
 
-  // Pillar 2: Pullback into 20-EMA Value Zone (0–25 pts)
   let zonePts = 0;
   if (preferredSide === "LONG") {
     const touched20 = last.low <= ema20 * 1.003 && cmp >= ema20 * 0.992;
@@ -430,7 +430,6 @@ function evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice) {
     else zonePts = 5;
   }
 
-  // Pillar 3: MACD Histogram Momentum Turn (0–25 pts)
   let macdPts = 0;
   let macdTurned = false;
   if (preferredSide === "LONG") {
@@ -445,7 +444,6 @@ function evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice) {
     else macdPts = 6;
   }
 
-  // Pillar 4: Candle Confirmation + Volume (0–20 pts)
   let triggerPts = 0;
   const candleOk = preferredSide === "LONG" ? (last.close > last.open && last.close > prev.close) : (last.close < last.open && last.close < prev.close);
   if (candleOk) triggerPts += 12;
@@ -516,7 +514,6 @@ function evalStrategyBbRsiReversion(triggerCandlesSlice) {
   const distToUpper = (bb.upper - cmp) / (bb.upper - bb.middle || 1);
   const preferredSide = distToLower <= distToUpper ? "LONG" : "SHORT";
 
-  // Pillar 1: Outer Bollinger(2.2) Band Pierce (0–35 pts)
   let bandPts = 0;
   if (preferredSide === "LONG") {
     if (last.low < bb.lower && cmp >= bb.lower * 0.995) bandPts = 35;
@@ -528,7 +525,6 @@ function evalStrategyBbRsiReversion(triggerCandlesSlice) {
     else bandPts = Math.max(0, Math.round((1 - distToUpper) * 14));
   }
 
-  // Pillar 2: RSI(14) Deep Exhaustion (0–30 pts)
   let rsiPts = 0;
   if (preferredSide === "LONG") {
     if (rsi14 <= 28) rsiPts = 30;
@@ -542,7 +538,6 @@ function evalStrategyBbRsiReversion(triggerCandlesSlice) {
     else rsiPts = 4;
   }
 
-  // Pillar 3: Rejection Wick Snap Back Inside Band (0–20 pts)
   const range = Math.max(0.0001, last.high - last.low);
   const lowerWick = (Math.min(last.open, last.close) - last.low) / range;
   const upperWick = (last.high - Math.max(last.open, last.close)) / range;
@@ -553,8 +548,7 @@ function evalStrategyBbRsiReversion(triggerCandlesSlice) {
   if (wickConfirmed) wickPts = 20;
   else wickPts = 6;
 
-  // Pillar 4: Exhaustion Volume Climax (0–15 pts)
-  let volPts = volRatio >= 1.25 ? 15 : (volRatio >= 0.95 ? 10 : 4);
+  const volPts = volRatio >= 1.25 ? 15 : (volRatio >= 0.95 ? 10 : 4);
 
   let baseScore = Math.min(100, bandPts + rsiPts + wickPts + volPts);
   if (!wickConfirmed) baseScore = Math.min(62, baseScore);
@@ -626,7 +620,6 @@ function evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice) {
 
   const preferredSide = cmp >= midChannel ? "LONG" : "SHORT";
 
-  // Pillar 1: 20-Bar Channel Breakout Close (0–35 pts)
   let breakPts = 0;
   let brokeOut = false;
   if (preferredSide === "LONG") {
@@ -641,15 +634,10 @@ function evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice) {
     else breakPts = 5;
   }
 
-  // Pillar 2: ADX(14) Trend Expansion Strength (0–25 pts)
-  let adxPts = adx14 >= 25 ? 25 : (adx14 >= 20 ? 18 : 6);
-
-  // Pillar 3: Breakout Volume Expansion (0–25 pts)
-  let volPts = volRatio >= 1.35 ? 25 : (volRatio >= 1.1 ? 18 : 5);
-
-  // Pillar 4: 1D Macro Trend Alignment (0–15 pts)
+  const adxPts = adx14 >= 25 ? 25 : (adx14 >= 20 ? 18 : 6);
+  const volPts = volRatio >= 1.35 ? 25 : (volRatio >= 1.1 ? 18 : 5);
   const macroAligned = preferredSide === "LONG" ? dailyPrice >= dailyEma50 : dailyPrice <= dailyEma50;
-  let macroPts = macroAligned ? 15 : 5;
+  const macroPts = macroAligned ? 15 : 5;
 
   let baseScore = Math.min(100, breakPts + adxPts + volPts + macroPts);
   if (!brokeOut) baseScore = Math.min(60, baseScore);
@@ -700,11 +688,11 @@ function evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice) {
 function evaluateSelectedStrategy(strategyId, triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
   switch (strategyId) {
     case "MACD_EMA_TREND":
-      return evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice, triggerTf);
+      return evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice);
     case "BB_RSI_REVERSION":
-      return evalStrategyBbRsiReversion(triggerCandlesSlice, dailyCandlesSlice, triggerTf);
+      return evalStrategyBbRsiReversion(triggerCandlesSlice);
     case "DONCHIAN_BREAKOUT":
-      return evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice, triggerTf);
+      return evalStrategyDonchianBreakout(triggerCandlesSlice, dailyCandlesSlice);
     case "CURRENT_HYBRID":
     default:
       return evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, triggerTf);
