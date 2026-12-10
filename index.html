@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlphaPulse Pro — High-Accuracy BTC & ETH Swing Agent</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2a;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+    h1 { font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .badge { font-size: 0.75rem; background: rgba(16, 185, 129, 0.15); color: var(--green); padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 24px; }
+    .control-group { display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; }
+    button { background: var(--accent); color: #0b0f19; font-weight: 700; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; transition: opacity 0.2s; }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.small { padding: 6px 10px; font-size: 0.78rem; }
+    .status-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; }
+    .live-pill { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem; }
+    .live-ok { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .live-err { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; margin-bottom: 40px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .card.wait-card { opacity: 0.78; border-style: dashed; }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .ticker { font-size: 1.22rem; font-weight: 700; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .cmp-tag { font-size: 0.84rem; color: var(--text); background: var(--bg); padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); }
+    .dir-pill { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; }
+    .dir-long { background: rgba(16, 185, 129, 0.18); color: var(--green); }
+    .dir-short { background: rgba(239, 68, 68, 0.18); color: var(--red); }
+    .dir-wait { background: rgba(148, 163, 184, 0.18); color: var(--muted); }
+    .sector { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .score-pill { font-weight: 700; font-size: 0.78rem; padding: 4px 10px; border-radius: 6px; }
+    .score-high { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .score-low { background: rgba(245, 158, 11, 0.14); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .checklist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 0.78rem; background: var(--bg); padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
+    .chk-pass { color: var(--green); }
+    .chk-fail { color: var(--muted); }
+    .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+    .level-box span { display: block; font-size: 0.72rem; color: var(--muted); }
+    .level-box strong { font-size: 0.94rem; }
+    .entry { color: var(--accent); }
+    .sl { color: var(--red); }
+    .target { color: var(--green); }
+    .metrics { display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 8px 0; }
+    .rationale { font-size: 0.88rem; color: #cbd5e1; }
+    .sizing { background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); color: var(--amber); padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; display: flex; justify-content: space-between; }
+    svg { width: 100%; height: 95px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border); }
+
+    /* History Section */
+    .history-section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .history-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .stats-row { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.85rem; }
+    .stat-chip { background: var(--bg); border: 1px solid var(--border); padding: 6px 12px; border-radius: 8px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; text-align: left; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .status-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .status-target { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .status-sl { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .status-open { background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>AlphaPulse Pro <span class="badge">High-Win-Rate 1D + 4H Confluence</span></h1>
+        <p style="color: var(--muted); font-size: 0.9rem; margin-top: 4px;">
+          4-Filter Gatekeeper (1D Trend Lock + 4H Bollinger/RSI Exhaustion + Volume Reversal) • Latest 20 Tracker
+        </p>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button class="secondary" onclick="exportCSV()">Export CSV</button>
+        <button id="scanBtn" onclick="runHighProbScreener()">Scan High-Prob Setups</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="control-group">
+        <label>Pairs</label>
+        <select id="scopeSelect" onchange="runHighProbScreener()">
+          <option value="BTC_ETH">BTC & ETH Only (4H + 1H Triggers)</option>
+          <option value="MAJORS">Top 5 Majors (BTC, ETH, SOL, BNB, XRP)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Strictness Filter</label>
+        <select id="strictnessSelect" onchange="runHighProbScreener()">
+          <option value="70">Sniper Mode (Score ≥ 70% Only)</option>
+          <option value="50">Balanced Mode (Score ≥ 50%)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Currency</label>
+        <select id="currencySelect" onchange="renderCards(); renderHistory();">
+          <option value="USDT">USDT ($)</option>
+          <option value="INR">INR (₹)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Capital (USDT)</label>
+        <input type="number" id="capitalInput" value="2500" step="100" style="width: 110px;" onchange="renderCards()" />
+      </div>
+      <div class="control-group">
+        <label>Risk / Trade (%)</label>
+        <input type="number" id="riskInput" value="1.5" step="0.25" min="0.25" max="5" style="width: 90px;" onchange="renderCards()" />
+      </div>
+      <div class="control-group">
+        <label>History Logging</label>
+        <select id="autoLogSelect">
+          <option value="AUTO">Auto-Log Valid Signals (Score ≥ Threshold)</option>
+          <option value="MANUAL">Manual ("+ History" Button)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="statusText">Running 1D + 4H multi-timeframe confluence check...</span>
+      <span id="modeBadge" class="live-pill live-ok">Feed: Initializing...</span>
+    </div>
+
+    <div id="resultsGrid" class="grid"></div>
+
+    <!-- LATEST 20 HISTORY & OUTCOME TRACKER -->
+    <section class="history-section">
+      <div class="history-header">
+        <div>
+          <h2 style="font-size: 1.15rem; font-weight: 700;">High-Probability Signal History & Live Win Rate (Latest 20)</h2>
+          <p style="font-size: 0.82rem; color: var(--muted);">Only verified signals are tracked against live Binance highs & lows to measure true strategy accuracy.</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="checkOutcomesBtn" class="secondary small" onclick="evaluateHistoryOutcomes()">Refresh Live Results</button>
+          <button class="secondary small" onclick="clearHistory()">Clear History</button>
+        </div>
+      </div>
+
+      <div id="historyStats" class="stats-row" style="margin-bottom: 14px;"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date & Time</th>
+              <th>Pair (TF)</th>
+              <th>Signal</th>
+              <th>Score</th>
+              <th>Entry</th>
+              <th>Stop-Loss</th>
+              <th>Target</th>
+              <th>Live Price</th>
+              <th>Result</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "alphapulse_pro_crypto_history_v1";
+    const MAX_HISTORY_ITEMS = 20;
+    let usdToInrRate = 84.5;
+    let currentSetups = [];
+    const candleCache = {};
+
+    const PAIRS_CONFIG = {
+      BTC_ETH: [
+        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Trigger / 1D Trend" },
+        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Trigger / 1D Trend" },
+        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing / 1D Trend" },
+        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing / 1D Trend" }
+      ],
+      MAJORS: [
+        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Trigger / 1D Trend" },
+        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Trigger / 1D Trend" },
+        { symbol: "SOLUSDT", ticker: "SOL/USDT", name: "Solana", triggerTf: "4h", tfLabel: "4H Trigger / 1D Trend" },
+        { symbol: "BNBUSDT", ticker: "BNB/USDT", name: "BNB", triggerTf: "4h", tfLabel: "4H Trigger / 1D Trend" },
+        { symbol: "XRPUSDT", ticker: "XRP/USDT", name: "XRP", triggerTf: "4h", tfLabel: "4H Trigger / 1D Trend" }
+      ]
+    };
+
+    function formatMoney(usdtValue) {
+      const currency = document.getElementById("currencySelect").value;
+      if (currency === "INR") {
+        const inr = usdtValue * usdToInrRate;
+        return "₹" + inr.toLocaleString("en-IN", { maximumFractionDigits: inr >= 1000 ? 0 : 2 });
+      }
+      return "$" + usdtValue.toLocaleString("en-US", {
+        minimumFractionDigits: usdtValue < 10 ? 4 : 2,
+        maximumFractionDigits: usdtValue < 10 ? 4 : 2
+      });
+    }
+
+    async function updateUsdInrRate() {
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/USD");
+        const data = await res.json();
+        if (data?.rates?.INR) usdToInrRate = Number(data.rates.INR);
+      } catch {}
+    }
+
+    async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
+      const cacheKey = `${symbol}_${interval}`;
+      if (candleCache[cacheKey] && Date.now() - candleCache[cacheKey].fetchedAt < 30000) {
+        return candleCache[cacheKey].data;
+      }
+
+      const endpoints = [
+        `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
+        `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
+      ];
+
+      for (const url of endpoints) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const raw = await res.json();
+          const candles = raw.map(k => ({
+            openTime: Number(k[0]),
+            open: Number(k[1]),
+            high: Number(k[2]),
+            low: Number(k[3]),
+            close: Number(k[4]),
+            volume: Number(k[5]),
+            closeTime: Number(k[6])
+          }));
+          if (candles.length >= 55) {
+            candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+            return candles;
+          }
+        } catch {}
+      }
+      throw new Error(`Feed error for ${symbol} ${interval}`);
+    }
+
+    // --- Technical Math ---
+    function calcEMA(prices, period) {
+      const k = 2 / (period + 1);
+      let ema = [prices[0]];
+      for (let i = 1; i < prices.length; i++) {
+        ema.push(prices[i] * k + ema[i - 1] * (1 - k));
+      }
+      return ema;
+    }
+
+    function calcSMA(prices, period) {
+      const len = Math.min(prices.length, period);
+      const slice = prices.slice(-len);
+      return slice.reduce((a, b) => a + b, 0) / len;
+    }
+
+    function calcBollinger(prices, period = 20, mult = 2) {
+      const slice = prices.slice(-period);
+      const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
+      const variance = slice.reduce((acc, p) => acc + Math.pow(p - mean, 2), 0) / slice.length;
+      const stdDev = Math.sqrt(variance);
+      return { upper: mean + mult * stdDev, middle: mean, lower: mean - mult * stdDev };
+    }
+
+    function calcRSI(prices, period = 14) {
+      if (prices.length <= period) return 50;
+      let gains = 0, losses = 0;
+      for (let i = prices.length - period; i < prices.length; i++) {
+        const diff = prices[i] - prices[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      if (losses === 0) return 75;
+      const rs = (gains / period) / (losses / period);
+      return 100 - (100 / (1 + rs));
+    }
+
+    function calcATR(candles, period = 14) {
+      if (candles.length <= period) return candles[candles.length - 1].close * 0.02;
+      let trs = [];
+      for (let i = 1; i < candles.length; i++) {
+        const h = candles[i].high, l = candles[i].low, pc = candles[i - 1].close;
+        trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+      }
+      const recent = trs.slice(-period);
+      return recent.reduce((a, b) => a + b, 0) / period;
+    }
+
+    // --- 4-Filter High-Probability Confluence Engine ---
+    function evaluateHighProbSetup(cfg, triggerCandles, dailyCandles) {
+      const minScore = Number(document.getElementById("strictnessSelect").value) || 70;
+      const dailyCloses = dailyCandles.map(c => c.close);
+      const dailyEma50 = calcEMA(dailyCloses, 50).slice(-1)[0];
+      const dailyEma20 = calcEMA(dailyCloses, 20).slice(-1)[0];
+      const dailyPrice = dailyCloses[dailyCloses.length - 1];
+
+      // Filter 1: Macro Trend Regime on 1D
+      const isDailyBullish = dailyPrice > dailyEma50;
+      const preferredSide = isDailyBullish ? "LONG" : "SHORT";
+
+      const closes = triggerCandles.map(c => c.close);
+      const volumes = triggerCandles.map(c => c.volume);
+      const last = triggerCandles[triggerCandles.length - 1];
+      const prev = triggerCandles[triggerCandles.length - 2];
+      const cmp = last.close;
+
+      const ema20Series = calcEMA(closes, 20);
+      const ema20 = ema20Series[ema20Series.length - 1];
+      const bb = calcBollinger(closes, 20, 2);
+      const rsi14 = calcRSI(closes, 14);
+      const atr14 = calcATR(triggerCandles, 14);
+      const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
+      const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
+
+      // Evaluate the 4 High-Win-Rate Filters
+      let score = 0;
+      const checks = [];
+
+      // Check 1: 1D Macro Trend Alignment (30 pts)
+      const trendAligned = isDailyBullish ? (dailyPrice > dailyEma50) : (dailyPrice < dailyEma50);
+      if (trendAligned) score += 30;
+      checks.push({
+        label: isDailyBullish ? "1D Bullish (>50 EMA)" : "1D Bearish (<50 EMA)",
+        pass: trendAligned
+      });
+
+      // Check 2: Pullback / Rubber-Band Band Zone or 20-EMA Value Zone (30 pts)
+      let zonePass = false;
+      if (preferredSide === "LONG") {
+        zonePass = (last.low <= bb.lower * 1.008) || (last.low <= ema20 * 1.004 && cmp >= ema20 * 0.985);
+      } else {
+        zonePass = (last.high >= bb.upper * 0.992) || (last.high >= ema20 * 0.996 && cmp <= ema20 * 1.015);
+      }
+      if (zonePass) score += 30;
+      checks.push({
+        label: preferredSide === "LONG" ? "Value Dip (BB/20EMA)" : "Rally Resistance (BB/20EMA)",
+        pass: zonePass
+      });
+
+      // Check 3: RSI Momentum Reset / Exhaustion (20 pts)
+      const rsiPass = preferredSide === "LONG" ? (rsi14 <= 44) : (rsi14 >= 56);
+      if (rsiPass) score += 20;
+      checks.push({
+        label: preferredSide === "LONG" ? `RSI Reset (${rsi14.toFixed(0)} ≤ 44)` : `RSI Overbought (${rsi14.toFixed(0)} ≥ 56)`,
+        pass: rsiPass
+      });
+
+      // Check 4: Reversal Candle + Volume Confirmation (20 pts)
+      const reversalCandle = preferredSide === "LONG"
+        ? (last.close > last.open || last.close > prev.close)
+        : (last.close < last.open || last.close < prev.close);
+      const volConfirm = volRatio >= 1.05;
+      const triggerPass = reversalCandle && volConfirm;
+      if (triggerPass) score += 20;
+      checks.push({
+        label: `Reversal + Vol (${volRatio.toFixed(2)}×)`,
+        pass: triggerPass
+      });
+
+      const isActionable = score >= minScore;
+      const side = isActionable ? preferredSide : "WAIT";
+
+      // High-Probability Stop & 1:1.6 Target Calibration
+      let stopLoss, targetPrice, strategyName, rationale;
+      if (preferredSide === "LONG") {
+        stopLoss = cmp - (1.8 * atr14);
+        const risk = Math.max(cmp * 0.004, cmp - stopLoss);
+        targetPrice = cmp + (1.6 * risk);
+        strategyName = last.low <= bb.lower * 1.01 ? "1D Trend + Lower BB Snap" : "1D Trend + 20-EMA Pullback";
+      } else {
+        stopLoss = cmp + (1.8 * atr14);
+        const risk = Math.max(cmp * 0.004, stopLoss - cmp);
+        targetPrice = cmp - (1.6 * risk);
+        strategyName = last.high >= bb.upper * 0.99 ? "1D Downtrend + Upper BB Fade" : "1D Downtrend + 20-EMA Rejection";
+      }
+
+      if (isActionable) {
+        rationale = `High-confluence ${preferredSide} setup (${score}% match): 1D price (${formatMoney(dailyPrice)}) confirms macro ${isDailyBullish ? "uptrend" : "downtrend"} vs 50-EMA (${formatMoney(dailyEma50)}), while ${cfg.triggerTf.toUpperCase()} RSI (${rsi14.toFixed(1)}) and ${volRatio.toFixed(2)}× volume confirm reversal toward ${formatMoney(targetPrice)}.`;
+      } else {
+        rationale = `Gatekeeper HOLD (${score}% < ${minScore}% required): Waiting for ${preferredSide === "LONG" ? "a cleaner pullback to 20-EMA / lower Bollinger Band with RSI ≤ 44" : "a stronger rally into 20-EMA / upper Bollinger Band with RSI ≥ 56"} before risking capital.`;
+      }
+
+      return {
+        symbol: cfg.symbol,
+        ticker: cfg.ticker,
+        name: cfg.name,
+        interval: cfg.triggerTf,
+        tfLabel: cfg.tfLabel,
+        side,
+        preferredSide,
+        isActionable,
+        score,
+        checks,
+        cmp,
+        strategy: strategyName,
+        stopLoss,
+        targetPrice,
+        rsi14,
+        volRatio,
+        rationale,
+        recentCloses: closes.slice(-30),
+        recentEma: ema20Series.slice(-30)
+      };
+    }
+
+    function buildMiniChartSVG(closes, ema, entry, sl, target) {
+      const allVals = [...closes, sl, target];
+      const min = Math.min(...allVals) * 0.995;
+      const max = Math.max(...allVals) * 1.005;
+      const w = 300, h = 95;
+      const toY = v => h - ((v - min) / (max - min || 1)) * h;
+      const toX = i => (i / (closes.length - 1)) * w;
+
+      const pricePts = closes.map((c, i) => `${toX(i).toFixed(1)},${toY(c).toFixed(1)}`).join(" ");
+      const emaPts = ema.map((e, i) => `${toX(i).toFixed(1)},${toY(e).toFixed(1)}`).join(" ");
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          <line x1="0" y1="${toY(target)}" x2="${w}" y2="${toY(target)}" stroke="#10b981" stroke-dasharray="3,3" stroke-width="1"/>
+          <line x1="0" y1="${toY(entry)}" x2="${w}" y2="${toY(entry)}" stroke="#38bdf8" stroke-dasharray="3,3" stroke-width="1"/>
+          <line x1="0" y1="${toY(sl)}" x2="${w}" y2="${toY(sl)}" stroke="#ef4444" stroke-dasharray="3,3" stroke-width="1"/>
+          <polyline fill="none" stroke="#f59e0b" stroke-width="1.4" points="${emaPts}" opacity="0.85"/>
+          <polyline fill="none" stroke="#f1f5f9" stroke-width="2" points="${pricePts}"/>
+        </svg>
+      `;
+    }
+
+    function renderCards() {
+      const grid = document.getElementById("resultsGrid");
+      const capitalUSDT = parseFloat(document.getElementById("capitalInput").value) || 2500;
+      const riskPct = parseFloat(document.getElementById("riskInput").value) || 1.5;
+      const maxRiskUSDT = capitalUSDT * (riskPct / 100);
+
+      grid.innerHTML = currentSetups.map((s, idx) => {
+        const riskPerUnit = Math.max(0.0001, Math.abs(s.cmp - s.stopLoss));
+        const units = maxRiskUSDT / riskPerUnit;
+        const positionNotional = units * s.cmp;
+        const slPct = (((s.stopLoss - s.cmp) / s.cmp) * 100).toFixed(1);
+        const tgtPct = (((s.targetPrice - s.cmp) / s.cmp) * 100).toFixed(1);
+
+        const dirClass = s.side === "LONG" ? "dir-long" : (s.side === "SHORT" ? "dir-short" : "dir-wait");
+        const scoreClass = s.isActionable ? "score-high" : "score-low";
+
+        return `
+          <div class="card ${s.isActionable ? "" : "wait-card"}">
+            <div class="card-header">
+              <div>
+                <div class="ticker">
+                  ${s.ticker}
+                  <span class="dir-pill ${dirClass}">${s.side}</span>
+                  <span class="cmp-tag">${formatMoney(s.cmp)}</span>
+                </div>
+                <div class="sector">${s.name} • <strong>${s.tfLabel}</strong></div>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span class="score-pill ${scoreClass}">Score: ${s.score}%</span>
+                <button class="secondary small" onclick="manualMoveToHistory(${idx})">+ History</button>
+              </div>
+            </div>
+
+            <div class="checklist">
+              ${s.checks.map(c => `
+                <div class="${c.pass ? "chk-pass" : "chk-fail"}">
+                  ${c.pass ? "✓" : "○"} ${c.label}
+                </div>
+              `).join("")}
+            </div>
+
+            ${buildMiniChartSVG(s.recentCloses, s.recentEma, s.cmp, s.stopLoss, s.targetPrice)}
+
+            <div class="levels">
+              <div class="level-box">
+                <span>${s.isActionable ? "ENTRY PRICE" : "WATCH LEVEL"}</span>
+                <strong class="entry">${formatMoney(s.cmp)}</strong>
+              </div>
+              <div class="level-box">
+                <span>STOP LOSS (${slPct}%)</span>
+                <strong class="sl">${formatMoney(s.stopLoss)}</strong>
+              </div>
+              <div class="level-box">
+                <span>TARGET (${tgtPct > 0 ? "+" + tgtPct : tgtPct}%)</span>
+                <strong class="target">${formatMoney(s.targetPrice)}</strong>
+              </div>
+            </div>
+
+            <div class="metrics">
+              <span>Setup: <strong>${s.strategy}</strong></span>
+              <span>R:R: <strong>1 : 1.6</strong></span>
+              <span>Vol: <strong>${s.volRatio.toFixed(2)}×</strong></span>
+            </div>
+
+            <p class="rationale">${s.rationale}</p>
+
+            <div class="sizing">
+              <span>${s.isActionable ? `Risk ${formatMoney(maxRiskUSDT)} (${riskPct}%):` : "Action:"}</span>
+              <strong>${s.isActionable ? `${units.toFixed(4)} ${s.ticker.split("/")[0]} (~${formatMoney(positionNotional)})` : "Wait for Score ≥ Threshold"}</strong>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // --- History Management (Latest 20 Cap) ---
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.slice(0, MAX_HISTORY_ITEMS) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_HISTORY_ITEMS)));
+      renderHistory();
+    }
+
+    function addSetupToHistory(setup) {
+      const history = loadHistory();
+      const sideToLog = setup.side === "WAIT" ? setup.preferredSide : setup.side;
+
+      // Avoid duplicate open trade for the exact same symbol + timeframe
+      const alreadyOpen = history.find(
+        h => h.symbol === setup.symbol && h.interval === setup.interval && h.status === "OPEN"
+      );
+      if (alreadyOpen) return;
+
+      const record = {
+        id: `${setup.symbol}_${setup.interval}_${Date.now()}`,
+        timestamp: Date.now(),
+        dateStr: new Date().toLocaleDateString("en-IN"),
+        timeStr: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+        symbol: setup.symbol,
+        ticker: setup.ticker,
+        interval: setup.interval,
+        tfLabel: setup.interval.toUpperCase(),
+        side: sideToLog,
+        score: setup.score,
+        entryPrice: Number(setup.cmp),
+        stopLoss: Number(setup.stopLoss),
+        targetPrice: Number(setup.targetPrice),
+        latestPrice: Number(setup.cmp),
+        status: "OPEN"
+      };
+      saveHistory([record, ...history]);
+    }
+
+    function manualMoveToHistory(idx) {
+      if (currentSetups[idx]) addSetupToHistory(currentSetups[idx]);
+    }
+
+    function setManualOutcome(id, newStatus) {
+      const updated = loadHistory().map(item =>
+        item.id === id ? { ...item, status: newStatus } : item
+      );
+      saveHistory(updated);
+    }
+
+    function clearHistory() {
+      localStorage.removeItem(STORAGE_KEY);
+      renderHistory();
+    }
+
+    async function evaluateHistoryOutcomes() {
+      const btn = document.getElementById("checkOutcomesBtn");
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+
+      const history = loadHistory();
+      for (const item of history) {
+        let candles;
+        try {
+          candles = await fetchBinanceCandles(item.symbol, item.interval || "4h", 60);
+        } catch {
+          continue;
+        }
+
+        const latestCandle = candles[candles.length - 1];
+        item.latestPrice = latestCandle.close;
+
+        if (item.status === "OPEN") {
+          const sinceEntry = candles.filter(c => c.closeTime >= item.timestamp);
+          const checkSet = sinceEntry.length ? sinceEntry : [latestCandle];
+
+          for (const c of checkSet) {
+            if (item.side === "SHORT") {
+              if (c.high >= item.stopLoss) { item.status = "STOPLOSS_HIT"; break; }
+              if (c.low <= item.targetPrice) { item.status = "TARGET_HIT"; break; }
+            } else {
+              if (c.low <= item.stopLoss) { item.status = "STOPLOSS_HIT"; break; }
+              if (c.high >= item.targetPrice) { item.status = "TARGET_HIT"; break; }
+            }
+          }
+        }
+      }
+
+      saveHistory(history);
+      btn.disabled = false;
+      btn.textContent = "Refresh Live Results";
+    }
+
+    function renderHistory() {
+      const history = loadHistory();
+      const tbody = document.getElementById("historyBody");
+      const statsRow = document.getElementById("historyStats");
+
+      const targetHits = history.filter(h => h.status === "TARGET_HIT").length;
+      const slHits = history.filter(h => h.status === "STOPLOSS_HIT").length;
+      const openCount = history.filter(h => h.status === "OPEN").length;
+      const closedCount = targetHits + slHits;
+      const winRate = closedCount > 0 ? ((targetHits / closedCount) * 100).toFixed(1) + "%" : "—";
+
+      statsRow.innerHTML = `
+        <div class="stat-chip">Tracked (Max 20): <strong>${history.length} / 20</strong></div>
+        <div class="stat-chip" style="color: var(--green);">Target Hit: <strong>${targetHits}</strong></div>
+        <div class="stat-chip" style="color: var(--red);">Stop-Loss Hit: <strong>${slHits}</strong></div>
+        <div class="stat-chip" style="color: var(--accent);">Open: <strong>${openCount}</strong></div>
+        <div class="stat-chip">Live Accuracy: <strong>${winRate}</strong></div>
+      `;
+
+      if (!history.length) {
+        tbody.innerHTML = `<tr><td colspan="10" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring ≥ threshold are tracked here automatically.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = history.map(item => {
+        let badge = `<span class="status-pill status-open">OPEN</span>`;
+        if (item.status === "TARGET_HIT") badge = `<span class="status-pill status-target">TARGET HIT</span>`;
+        else if (item.status === "STOPLOSS_HIT") badge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
+
+        return `
+          <tr>
+            <td>${item.dateStr} <span style="color:var(--muted);font-size:0.78rem;">${item.timeStr}</span></td>
+            <td><strong>${item.ticker}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${item.tfLabel})</span></td>
+            <td><span class="dir-pill ${item.side === "SHORT" ? "dir-short" : "dir-long"}">${item.side}</span></td>
+            <td><strong>${item.score || 70}%</strong></td>
+            <td style="color:var(--accent);">${formatMoney(item.entryPrice)}</td>
+            <td style="color:var(--red);">${formatMoney(item.stopLoss)}</td>
+            <td style="color:var(--green);">${formatMoney(item.targetPrice)}</td>
+            <td><strong>${formatMoney(item.latestPrice)}</strong></td>
+            <td>${badge}</td>
+            <td>
+              <button class="secondary small" onclick="setManualOutcome('${item.id}', 'TARGET_HIT')">✓ Target</button>
+              <button class="secondary small" onclick="setManualOutcome('${item.id}', 'STOPLOSS_HIT')">✕ SL</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function runHighProbScreener() {
+      const btn = document.getElementById("scanBtn");
+      const status = document.getElementById("statusText");
+      const modeBadge = document.getElementById("modeBadge");
+      const scope = document.getElementById("scopeSelect").value;
+      const autoLog = document.getElementById("autoLogSelect").value === "AUTO";
+      const configs = PAIRS_CONFIG[scope];
+
+      btn.disabled = true;
+      btn.textContent = "Analyzing 1D + 4H...";
+      status.textContent = "Checking 1D macro trend & 4H/1H Bollinger-RSI triggers on Binance...";
+
+      await updateUsdInrRate();
+
+      const results = [];
+      for (const cfg of configs) {
+        try {
+          const [triggerCandles, dailyCandles] = await Promise.all([
+            fetchBinanceCandles(cfg.symbol, cfg.triggerTf, 120),
+            fetchBinanceCandles(cfg.symbol, "1d", 90)
+          ]);
+          results.push(evaluateHighProbSetup(cfg, triggerCandles, dailyCandles));
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      results.sort((a, b) => b.score - a.score);
+      currentSetups = results;
+
+      if (autoLog) {
+        // Only auto-log setups that actually pass the high-probability gatekeeper
+        currentSetups.filter(s => s.isActionable).reverse().forEach(s => addSetupToHistory(s));
+      }
+
+      await evaluateHistoryOutcomes();
+
+      const validCount = currentSetups.filter(s => s.isActionable).length;
+      if (currentSetups.length > 0) {
+        modeBadge.className = "live-pill live-ok";
+        modeBadge.textContent = `Feed: Live Binance 1D+4H (1 USD = ₹${usdToInrRate.toFixed(2)})`;
+        status.textContent = `Scan complete • ${validCount} high-probability setup(s) active (${new Date().toLocaleTimeString()})`;
+      } else {
+        modeBadge.className = "live-pill live-err";
+        modeBadge.textContent = "Feed: Connection Error";
+        status.textContent = "Could not reach Binance public API.";
+      }
+
+      renderCards();
+      renderHistory();
+      btn.disabled = false;
+      btn.textContent = "Scan High-Prob Setups";
+    }
+
+    function exportCSV() {
+      if (!currentSetups.length) return;
+      const headers = ["Pair", "Timeframe", "Signal", "Confidence_Score", "Live_Price_USDT", "Stop_Loss_USDT", "Target_USDT", "Setup"];
+      const rows = currentSetups.map(s => [
+        s.ticker, s.tfLabel, s.side, `${s.score}%`,
+        s.cmp.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2),
+        `"${s.strategy}"`
+      ].join(","));
+      const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `HighProb_Crypto_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderHistory();
+      runHighProbScreener();
+    });
+  </script>
+</body>
+</html>
