@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — 4-Strategy Crypto Swing Agent & Backtester</title>
+  <title>AlphaPulse Pro — Market-Adaptive 4-Strategy Crypto Agent & Backtester</title>
   <link rel="stylesheet" href="crypto.css" />
 </head>
 <body>
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">4-Strategy Crypto Agent & Backtester</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Market-Adaptive 4-Strategy Agent</span></h1>
         <p class="subtitle">
-          Compare 4 Quantitative Strategies Live & Historically • Modular 30m / 1H / 4H Engine • Optional Gemini AI Gatekeeper
+          Auto-Analyzes Live Market Regime on Page Refresh • 4 Quantitative Strategies (30m / 1H / 4H) • Optional Gemini AI Gatekeeper
         </p>
       </div>
       <div class="header-actions">
@@ -23,12 +23,12 @@
 
     <div class="controls">
       <div class="control-group span-wide">
-        <label>Active Strategy (Live + Syncs Backtest)</label>
+        <label>Active Strategy (Auto-Picked on Refresh • Manual Override Anytime)</label>
         <select id="strategySelect" onchange="onStrategyFilterChange()">
-          <option value="CURRENT_HYBRID" selected>1. Current: ADX(≥22)+VWAP / BB Snap (Default)</option>
+          <option value="CURRENT_HYBRID">1. ADX(≥22)+VWAP / BB Snap (Hybrid)</option>
           <option value="MACD_EMA_TREND">2. Trend Pullback: MACD + 20/50 EMA (1.60R)</option>
           <option value="BB_RSI_REVERSION">3. Rubber-Band Snap: BB(2.2) + RSI Extreme (1.10R)</option>
-          <option value="DONCHIAN_BREAKOUT">4. Volatility Breakout: 20-Bar Donchian + ADX (1.80R)</option>
+          <option value="SQUEEZE_RUNNER">4. Squeeze Breakout + Partial Runner (50% @ 1R + 50% @ 2.2R)</option>
         </select>
       </div>
       <div class="control-group">
@@ -104,8 +104,9 @@
     </div>
 
     <div class="status-bar">
-      <span id="statusText">Ready • Auto-refresh is Off (select interval above if needed).</span>
+      <span id="statusText">Analyzing live market regime to select optimal strategy...</span>
       <div class="status-pills">
+        <span id="regimeBadge" class="pill ai-ok">Regime: Analyzing...</span>
         <span id="countdownBadge" class="timer-pill">Auto-refresh: Off</span>
         <span id="aiStatusBadge" class="pill ai-warn">AI: No Key (Technical Mode)</span>
         <span id="modeBadge" class="pill live-ok">Feed: Initializing...</span>
@@ -119,7 +120,7 @@
       <div class="section-header">
         <div>
           <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Strategy Historical Backtester (Compare All 4 Strategies)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Select any of the 4 strategies below and run a 1,000-candle historical test to pick the highest win-rate & net-profit performer.</p>
+          <p style="font-size: 0.8rem; color: var(--muted);">Strategy #4 (<strong>Squeeze Breakout + Partial Runner</strong>) takes 50% profit at 1.0R + moves stop to breakeven, then trails 50% to 2.2R.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -130,10 +131,10 @@
         <div class="control-group span-wide">
           <label>Backtest Strategy</label>
           <select id="btStrategySelect" onchange="syncTopStrategyFromBacktest()">
-            <option value="CURRENT_HYBRID" selected>1. Current: ADX(≥22)+VWAP / BB Snap (Default)</option>
+            <option value="CURRENT_HYBRID">1. ADX(≥22)+VWAP / BB Snap (Hybrid)</option>
             <option value="MACD_EMA_TREND">2. Trend Pullback: MACD + 20/50 EMA (1.60R)</option>
             <option value="BB_RSI_REVERSION">3. Rubber-Band Snap: BB(2.2) + RSI Extreme (1.10R)</option>
-            <option value="DONCHIAN_BREAKOUT">4. Volatility Breakout: 20-Bar Donchian + ADX (1.80R)</option>
+            <option value="SQUEEZE_RUNNER">4. Squeeze Breakout + Partial Runner (50% @ 1R + 50% @ 2.2R)</option>
           </select>
         </div>
         <div class="control-group">
@@ -255,7 +256,6 @@
     </section>
   </div>
 
-  <!-- Load Strategy Math Engine first, then UI & Backtest Controller -->
   <script src="strategies.js"></script>
   <script src="app.js"></script>
 </body>
