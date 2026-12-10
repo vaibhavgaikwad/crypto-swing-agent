@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — AI + Technical BTC & ETH Swing Agent</title>
+  <title>AlphaPulse Pro — High-Confidence BTC & ETH Swing Agent</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -205,7 +205,7 @@
     /* Responsive Setup Cards Grid */
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
       gap: clamp(14px, 2vw, 20px);
       margin-bottom: 32px;
     }
@@ -221,8 +221,13 @@
       min-width: 0;
     }
 
+    .card.sniper-card {
+      border: 1.5px solid rgba(16, 185, 129, 0.65);
+      box-shadow: 0 4px 24px rgba(16, 185, 129, 0.08);
+    }
+
     .card.wait-card {
-      opacity: 0.86;
+      opacity: 0.9;
       border-style: dashed;
     }
 
@@ -244,7 +249,8 @@
     }
 
     .cmp-tag {
-      font-size: 0.82rem;
+      font-size: 0.84rem;
+      font-weight: 700;
       color: var(--text);
       background: var(--bg);
       padding: 2px 8px;
@@ -271,21 +277,165 @@
 
     .card-actions {
       display: flex;
-      gap: 5px;
+      gap: 6px;
       align-items: center;
       flex-wrap: wrap;
     }
 
-    .score-pill {
-      font-weight: 700;
-      font-size: 0.76rem;
-      padding: 4px 9px;
-      border-radius: 6px;
-      white-space: nowrap;
+    /* HERO CONFIDENCE SCORE METER */
+    .confidence-hero {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
     }
 
-    .score-high { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
-    .score-low { background: rgba(245, 158, 11, 0.14); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .confidence-hero.conf-high {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(11, 15, 25, 0.95));
+      border: 1.5px solid #10b981;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.16);
+    }
+
+    .confidence-hero.conf-mid {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(11, 15, 25, 0.95));
+      border: 1.5px solid #f59e0b;
+    }
+
+    .confidence-hero.conf-low {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(11, 15, 25, 0.95));
+      border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
+    .conf-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conf-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .conf-grade-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+
+    .grade-high { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; }
+    .grade-mid { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+    .grade-low { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+
+    .conf-value-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .conf-big-number {
+      font-size: 1.48rem;
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+    }
+
+    .conf-high .conf-big-number { color: #34d399; }
+    .conf-mid .conf-big-number { color: #fbbf24; }
+    .conf-low .conf-big-number { color: #f87171; }
+
+    .conf-breakdown {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .conf-bar-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .conf-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .conf-high .conf-bar-fill { background: linear-gradient(90deg, #059669, #34d399); }
+    .conf-mid .conf-bar-fill { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .conf-low .conf-bar-fill { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+    /* High-Visibility Percentage Pills for Levels, Risk, and History */
+    .pct-badge {
+      display: inline-block;
+      font-size: 0.82rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      margin-top: 3px;
+      letter-spacing: 0.02em;
+    }
+
+    .pct-sl {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.5);
+    }
+
+    .pct-target {
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.5);
+    }
+
+    .pct-neutral {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .pct-amber {
+      background: rgba(245, 158, 11, 0.24);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-weight: 800;
+      font-size: 0.84rem;
+    }
+
+    .table-score-pill {
+      display: inline-block;
+      font-weight: 800;
+      font-size: 0.86rem;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .table-score-high {
+      background: rgba(16, 185, 129, 0.24);
+      color: #6ee7b7;
+      border: 1px solid #10b981;
+    }
+
+    .table-score-mid {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fde68a;
+      border: 1px solid #f59e0b;
+    }
 
     /* Trade Bias Banner */
     .bias-banner {
@@ -343,38 +493,66 @@
       border: 1px solid var(--border);
     }
 
-    .chk-pass { color: var(--green); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chk-fail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chk-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      overflow: hidden;
+    }
+
+    .chk-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chk-pts {
+      font-weight: 700;
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+
+    .chk-pass { color: var(--green); }
+    .chk-fail { color: var(--muted); }
 
     .levels {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
+      gap: 8px;
       background: var(--bg);
-      padding: 10px;
+      padding: 11px;
       border-radius: 8px;
       border: 1px solid var(--border);
     }
 
     .level-box {
       min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
     }
 
-    .level-box span {
+    .level-box span.lbl {
       display: block;
       font-size: 0.68rem;
       color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      max-width: 100%;
     }
 
     .level-box strong {
       display: block;
-      font-size: clamp(0.84rem, 1.5vw, 0.95rem);
+      font-size: clamp(0.88rem, 1.6vw, 1rem);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      max-width: 100%;
+      margin-top: 2px;
     }
 
     .entry { color: var(--accent); }
@@ -402,11 +580,12 @@
       background: rgba(245, 158, 11, 0.1);
       border: 1px solid rgba(245, 158, 11, 0.25);
       color: var(--amber);
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: 8px;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       display: flex;
       justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
       gap: 6px;
     }
@@ -445,7 +624,7 @@
 
     .stats-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
       gap: 10px;
       font-size: 0.84rem;
       margin-bottom: 14px;
@@ -461,6 +640,17 @@
       align-items: center;
     }
 
+    .stat-chip.accuracy-chip {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1.5px solid rgba(16, 185, 129, 0.55);
+    }
+
+    .accuracy-value {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #6ee7b7;
+    }
+
     .table-wrap {
       width: 100%;
       overflow-x: auto;
@@ -471,7 +661,7 @@
 
     table {
       width: 100%;
-      min-width: 820px;
+      min-width: 840px;
       border-collapse: collapse;
       font-size: 0.84rem;
       text-align: left;
@@ -537,7 +727,6 @@
       .control-group.span-wide {
         grid-column: span 2;
       }
-      /* Prevent iOS auto-zoom when tapping inputs */
       input[type="number"],
       input[type="password"],
       select {
@@ -578,9 +767,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">Hybrid AI + Technical Agent</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Confidence-Scored Swing Agent</span></h1>
         <p class="subtitle">
-          4-Filter Technical Engine + Optional Gemini AI News/Catalyst Gatekeeper (Auto-Fallback on Quota Limit)
+          Precision 100-Point Confluence Scoring (1D Trend + 4H/1H Bollinger-RSI-Volume) + Optional Gemini AI Catalyst Check
         </p>
       </div>
       <div class="header-actions">
@@ -600,15 +789,16 @@
       <div class="control-group">
         <label>Direction Filter</label>
         <select id="directionFilterSelect" onchange="renderCards()">
-          <option value="ALL">All Setups (Sorted by Score)</option>
+          <option value="ALL">All Setups (Highest Score First)</option>
           <option value="LONG">Long Setups Only (▲ Buy)</option>
           <option value="SHORT">Short Setups Only (▼ Sell)</option>
         </select>
       </div>
       <div class="control-group">
-        <label>Strictness Filter</label>
+        <label>Min Confidence Score</label>
         <select id="strictnessSelect" onchange="runHighProbScreener()">
           <option value="70">Sniper Mode (Score ≥ 70%)</option>
+          <option value="60">Active Mode (Score ≥ 60%)</option>
           <option value="50">Balanced Mode (Score ≥ 50%)</option>
         </select>
       </div>
@@ -696,7 +886,7 @@
               <th>Date & Time</th>
               <th>Pair (TF)</th>
               <th>Signal</th>
-              <th>Score</th>
+              <th>Confidence (%)</th>
               <th>Entry</th>
               <th>Stop-Loss</th>
               <th>Target</th>
@@ -880,6 +1070,25 @@
       throw new Error(`Feed error for ${symbol} ${interval}`);
     }
 
+    // --- Apply AI Score Adjustment cleanly ---
+    function applyAiScoreAdjustment(setup) {
+      const minScore = Number(document.getElementById("strictnessSelect").value) || 70;
+      let adjusted = setup.baseScore;
+      let aiDelta = 0;
+
+      if (setup.aiAnalysis) {
+        if (setup.aiAnalysis.verdict === "APPROVE") aiDelta = 5;
+        else if (setup.aiAnalysis.verdict === "CAUTION") aiDelta = -10;
+        else if (setup.aiAnalysis.verdict === "VETO") aiDelta = -25;
+      }
+
+      adjusted = Math.max(0, Math.min(100, setup.baseScore + aiDelta));
+      setup.score = adjusted;
+      setup.aiDelta = aiDelta;
+      setup.isActionable = adjusted >= minScore && setup.aiAnalysis?.verdict !== "VETO";
+      setup.side = setup.isActionable ? setup.preferredSide : "WAIT";
+    }
+
     // --- Gemini AI Catalyst & News Gatekeeper (With Graceful Quota Fallback) ---
     async function runGeminiCatalystCheck(setup, forceRefresh = false) {
       const apiKey = document.getElementById("geminiKeyInput").value.trim();
@@ -900,7 +1109,7 @@ Proposed Direction: ${setup.preferredSide}
 Timeframe: ${setup.tfLabel}
 Current Price: $${setup.cmp.toFixed(2)}
 Stop-Loss: $${setup.stopLoss.toFixed(2)} | Target: $${setup.targetPrice.toFixed(2)}
-Technical Confluence Score: ${setup.score}% (RSI: ${setup.rsi14.toFixed(1)}, Volume Ratio: ${setup.volRatio.toFixed(2)}x)
+Technical Confluence Score: ${setup.baseScore}% (RSI: ${setup.rsi14.toFixed(1)}, Volume Ratio: ${setup.volRatio.toFixed(2)}x)
 
 Reply in strict JSON with exactly two keys:
 {"verdict": "APPROVE" | "CAUTION" | "VETO", "summary": "Max 2 concise sentences explaining current news/macro catalysts and whether to take or skip the trade."}`;
@@ -970,6 +1179,7 @@ Reply in strict JSON with exactly two keys:
       renderCards();
       setup.aiAnalysis = await runGeminiCatalystCheck(setup, true);
       setup.aiLoading = false;
+      applyAiScoreAdjustment(setup);
       renderCards();
     }
 
@@ -1021,11 +1231,13 @@ Reply in strict JSON with exactly two keys:
       return recent.reduce((a, b) => a + b, 0) / period;
     }
 
-    // --- 4-Filter High-Probability Confluence Engine ---
+    // --- Granular 100-Point 4-Filter Confluence Engine ---
     function evaluateHighProbSetup(cfg, triggerCandles, dailyCandles) {
       const minScore = Number(document.getElementById("strictnessSelect").value) || 70;
       const dailyCloses = dailyCandles.map(c => c.close);
-      const dailyEma50 = calcEMA(dailyCloses, 50).slice(-1)[0];
+      const dailyEma50Series = calcEMA(dailyCloses, 50);
+      const dailyEma50 = dailyEma50Series[dailyEma50Series.length - 1];
+      const dailyEma50Prev = dailyEma50Series[dailyEma50Series.length - 4] || dailyEma50;
       const dailyPrice = dailyCloses[dailyCloses.length - 1];
 
       const isDailyBullish = dailyPrice > dailyEma50;
@@ -1045,48 +1257,76 @@ Reply in strict JSON with exactly two keys:
       const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
       const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
 
-      let score = 0;
       const checks = [];
 
-      const trendAligned = isDailyBullish ? (dailyPrice > dailyEma50) : (dailyPrice < dailyEma50);
-      if (trendAligned) score += 30;
+      // Pillar 1: 1D Macro Trend & Slope Strength (0 to 30 pts)
+      const trendDistPct = Math.abs(dailyPrice - dailyEma50) / dailyEma50;
+      const emaSlopingRightWay = isDailyBullish ? (dailyEma50 >= dailyEma50Prev) : (dailyEma50 <= dailyEma50Prev);
+      let trendPts = 20 + Math.min(5, Math.round(trendDistPct * 250)) + (emaSlopingRightWay ? 5 : 0);
+      trendPts = Math.min(30, trendPts);
       checks.push({
         label: isDailyBullish ? "1D Bullish (>50 EMA)" : "1D Bearish (<50 EMA)",
-        pass: trendAligned
+        pts: `${trendPts}/30`,
+        pass: trendPts >= 22
       });
 
-      let zonePass = false;
+      // Pillar 2: Bollinger Band / 20-EMA Value Proximity (0 to 30 pts)
+      let zonePts = 0;
       if (preferredSide === "LONG") {
-        zonePass = (last.low <= bb.lower * 1.008) || (last.low <= ema20 * 1.004 && cmp >= ema20 * 0.985);
+        if (last.low <= bb.lower * 1.005) zonePts = 30;
+        else if (last.low <= ema20 * 1.004 && cmp >= ema20 * 0.985) zonePts = 25;
+        else {
+          const distToEmaPct = Math.max(0, (cmp - ema20) / ema20);
+          zonePts = Math.max(0, Math.round(22 - distToEmaPct * 650));
+        }
       } else {
-        zonePass = (last.high >= bb.upper * 0.992) || (last.high >= ema20 * 0.996 && cmp <= ema20 * 1.015);
+        if (last.high >= bb.upper * 0.995) zonePts = 30;
+        else if (last.high >= ema20 * 0.996 && cmp <= ema20 * 1.015) zonePts = 25;
+        else {
+          const distToEmaPct = Math.max(0, (ema20 - cmp) / ema20);
+          zonePts = Math.max(0, Math.round(22 - distToEmaPct * 650));
+        }
       }
-      if (zonePass) score += 30;
       checks.push({
-        label: preferredSide === "LONG" ? "Value Dip (BB/20EMA)" : "Rally Resistance (BB/20EMA)",
-        pass: zonePass
+        label: preferredSide === "LONG" ? "Value Dip (BB/20EMA)" : "Rally Zone (BB/20EMA)",
+        pts: `${zonePts}/30`,
+        pass: zonePts >= 20
       });
 
-      const rsiPass = preferredSide === "LONG" ? (rsi14 <= 44) : (rsi14 >= 56);
-      if (rsiPass) score += 20;
+      // Pillar 3: RSI Momentum Reset / Exhaustion (0 to 20 pts)
+      let rsiPts = 0;
+      if (preferredSide === "LONG") {
+        if (rsi14 <= 34) rsiPts = 20;
+        else if (rsi14 <= 44) rsiPts = Math.round(14 + ((44 - rsi14) / 10) * 6);
+        else if (rsi14 <= 54) rsiPts = Math.max(2, Math.round(((54 - rsi14) / 10) * 12));
+      } else {
+        if (rsi14 >= 66) rsiPts = 20;
+        else if (rsi14 >= 56) rsiPts = Math.round(14 + ((rsi14 - 56) / 10) * 6);
+        else if (rsi14 >= 46) rsiPts = Math.max(2, Math.round(((rsi14 - 46) / 10) * 12));
+      }
       checks.push({
-        label: preferredSide === "LONG" ? `RSI Reset (${rsi14.toFixed(0)} ≤ 44)` : `RSI Overbought (${rsi14.toFixed(0)} ≥ 56)`,
-        pass: rsiPass
+        label: `RSI(14): ${rsi14.toFixed(1)}`,
+        pts: `${rsiPts}/20`,
+        pass: rsiPts >= 14
       });
 
+      // Pillar 4: Reversal Price Action + Volume Confirmation (0 to 20 pts)
       const reversalCandle = preferredSide === "LONG"
         ? (last.close > last.open || last.close > prev.close)
         : (last.close < last.open || last.close < prev.close);
-      const volConfirm = volRatio >= 1.05;
-      const triggerPass = reversalCandle && volConfirm;
-      if (triggerPass) score += 20;
+      let triggerPts = 0;
+      if (reversalCandle) triggerPts += 10;
+      if (volRatio >= 1.25) triggerPts += 10;
+      else if (volRatio >= 1.0) triggerPts += 7;
+      else if (volRatio >= 0.8) triggerPts += 4;
+
       checks.push({
-        label: `Reversal + Vol (${volRatio.toFixed(2)}×)`,
-        pass: triggerPass
+        label: `Candle + Vol (${volRatio.toFixed(2)}×)`,
+        pts: `${triggerPts}/20`,
+        pass: triggerPts >= 15
       });
 
-      const isActionable = score >= minScore;
-      const side = isActionable ? preferredSide : "WAIT";
+      const baseScore = Math.min(100, trendPts + zonePts + rsiPts + triggerPts);
 
       let stopLoss, targetPrice, strategyName, rationale;
       if (preferredSide === "LONG") {
@@ -1101,23 +1341,19 @@ Reply in strict JSON with exactly two keys:
         strategyName = last.high >= bb.upper * 0.99 ? "1D Downtrend + Upper BB Fade" : "1D Downtrend + 20-EMA Rejection";
       }
 
-      if (isActionable) {
-        rationale = `High-confluence ${preferredSide} setup (${score}% match): 1D price (${formatMoney(dailyPrice)}) confirms macro ${isDailyBullish ? "uptrend" : "downtrend"} vs 50-EMA (${formatMoney(dailyEma50)}), while ${cfg.triggerTf.toUpperCase()} RSI (${rsi14.toFixed(1)}) and ${volRatio.toFixed(2)}× volume confirm reversal toward ${formatMoney(targetPrice)}.`;
-      } else {
-        rationale = `Gatekeeper HOLD (${score}% < ${minScore}% required): Direction bias is ${preferredSide}, waiting for ${preferredSide === "LONG" ? "a cleaner pullback to 20-EMA / lower Bollinger Band with RSI ≤ 44" : "a stronger rally into 20-EMA / upper Bollinger Band with RSI ≥ 56"} before entering.`;
-      }
-
       const cacheKey = `${cfg.symbol}_${preferredSide}`;
-      return {
+      const setup = {
         symbol: cfg.symbol,
         ticker: cfg.ticker,
         name: cfg.name,
         interval: cfg.triggerTf,
         tfLabel: cfg.tfLabel,
-        side,
+        side: preferredSide,
         preferredSide,
-        isActionable,
-        score,
+        isActionable: baseScore >= minScore,
+        baseScore,
+        score: baseScore,
+        aiDelta: 0,
         checks,
         cmp,
         strategy: strategyName,
@@ -1125,12 +1361,22 @@ Reply in strict JSON with exactly two keys:
         targetPrice,
         rsi14,
         volRatio,
-        rationale,
+        rationale: "",
         aiAnalysis: aiVerdictCache[cacheKey] || null,
         aiLoading: false,
         recentCloses: closes.slice(-30),
         recentEma: ema20Series.slice(-30)
       };
+
+      applyAiScoreAdjustment(setup);
+
+      if (setup.isActionable) {
+        setup.rationale = `Confidence ${setup.score}% (${preferredSide}): 1D price (${formatMoney(dailyPrice)}) aligns with macro ${isDailyBullish ? "uptrend" : "downtrend"} vs 50-EMA (${formatMoney(dailyEma50)}), while ${cfg.triggerTf.toUpperCase()} RSI (${rsi14.toFixed(1)}) and ${volRatio.toFixed(2)}× volume confirm entry toward ${formatMoney(targetPrice)}.`;
+      } else {
+        setup.rationale = `Confidence ${setup.score}% (< ${minScore}% threshold): Trend bias favors ${preferredSide}, waiting for ${preferredSide === "LONG" ? "deeper pullback toward 20-EMA / lower Bollinger Band" : "stronger bounce into 20-EMA / upper Bollinger Band"} to lift score.`;
+      }
+
+      return setup;
     }
 
     function buildMiniChartSVG(closes, ema, entry, sl, target) {
@@ -1182,8 +1428,16 @@ Reply in strict JSON with exactly two keys:
         const tgtPct = (((s.targetPrice - s.cmp) / s.cmp) * 100).toFixed(1);
 
         const dirClass = s.side === "LONG" ? "dir-long" : (s.side === "SHORT" ? "dir-short" : "dir-wait");
-        const scoreClass = s.isActionable ? "score-high" : "score-low";
         const isLongBias = s.preferredSide === "LONG";
+
+        // Confidence Tier Styling
+        const confTierClass = s.score >= 70 ? "conf-high" : (s.score >= 50 ? "conf-mid" : "conf-low");
+        const gradeBadgeClass = s.score >= 70 ? "grade-high" : (s.score >= 50 ? "grade-mid" : "grade-low");
+        const gradeLabel = s.score >= 80 ? "ULTRA HIGH" : (s.score >= 70 ? "SNIPER GRADE" : (s.score >= 50 ? "MODERATE" : "LOW / WAIT"));
+
+        const aiDeltaNote = s.aiDelta !== 0
+          ? ` (Tech ${s.baseScore}% ${s.aiDelta > 0 ? "+" + s.aiDelta : s.aiDelta}% AI)`
+          : " (4-Factor Confluence)";
 
         const bannerText = s.isActionable
           ? (isLongBias ? "▲ GO LONG (BUY SETUP)" : "▼ GO SHORT (SELL SETUP)")
@@ -1214,7 +1468,7 @@ Reply in strict JSON with exactly two keys:
         }
 
         return `
-          <div class="card ${s.isActionable ? "" : "wait-card"}">
+          <div class="card ${s.isActionable ? "sniper-card" : "wait-card"}">
             <div class="card-header">
               <div>
                 <div class="ticker">
@@ -1225,9 +1479,23 @@ Reply in strict JSON with exactly two keys:
                 <div class="sector">${s.name} • <strong>${s.tfLabel}</strong></div>
               </div>
               <div class="card-actions">
-                <span class="score-pill ${scoreClass}">Score: ${s.score}%</span>
                 <button class="ai-btn small" onclick="manualTriggerAiForCard(${originalIdx})" title="Run Gemini AI News Check">✨ AI</button>
                 <button class="secondary small" onclick="manualMoveToHistory(${originalIdx})">+ History</button>
+              </div>
+            </div>
+
+            <!-- PROMINENT HERO CONFIDENCE SCORE METER -->
+            <div class="confidence-hero ${confTierClass}">
+              <div class="conf-top-row">
+                <span class="conf-title">Confidence Score</span>
+                <span class="conf-grade-badge ${gradeBadgeClass}">${gradeLabel}</span>
+              </div>
+              <div class="conf-value-row">
+                <span class="conf-big-number">${s.score}%</span>
+                <span class="conf-breakdown">${aiDeltaNote}</span>
+              </div>
+              <div class="conf-bar-track">
+                <div class="conf-bar-fill" style="width: ${s.score}%;"></div>
               </div>
             </div>
 
@@ -1240,8 +1508,9 @@ Reply in strict JSON with exactly two keys:
 
             <div class="checklist">
               ${s.checks.map(c => `
-                <div class="${c.pass ? "chk-pass" : "chk-fail"}">
-                  ${c.pass ? "✓" : "○"} ${c.label}
+                <div class="chk-item ${c.pass ? "chk-pass" : "chk-fail"}">
+                  <span class="chk-label">${c.pass ? "✓" : "○"} ${c.label}</span>
+                  <span class="chk-pts">${c.pts}</span>
                 </div>
               `).join("")}
             </div>
@@ -1250,16 +1519,19 @@ Reply in strict JSON with exactly two keys:
 
             <div class="levels">
               <div class="level-box">
-                <span>${s.isActionable ? (isLongBias ? "BUY ENTRY" : "SHORT ENTRY") : "WATCH LEVEL"}</span>
+                <span class="lbl">${s.isActionable ? (isLongBias ? "BUY ENTRY" : "SHORT ENTRY") : "WATCH LEVEL"}</span>
                 <strong class="entry">${formatMoney(s.cmp)}</strong>
+                <span class="pct-badge pct-neutral">0.0%</span>
               </div>
               <div class="level-box">
-                <span>STOP LOSS (${slPct}%)</span>
+                <span class="lbl">STOP LOSS</span>
                 <strong class="sl">${formatMoney(s.stopLoss)}</strong>
+                <span class="pct-badge pct-sl">${slPct > 0 ? "+" + slPct : slPct}%</span>
               </div>
               <div class="level-box">
-                <span>TARGET (${tgtPct > 0 ? "+" + tgtPct : tgtPct}%)</span>
+                <span class="lbl">TARGET</span>
                 <strong class="target">${formatMoney(s.targetPrice)}</strong>
+                <span class="pct-badge pct-target">${tgtPct > 0 ? "+" + tgtPct : tgtPct}%</span>
               </div>
             </div>
 
@@ -1272,7 +1544,7 @@ Reply in strict JSON with exactly two keys:
             <p class="rationale">${s.rationale}</p>
 
             <div class="sizing">
-              <span>${s.isActionable ? `Risk ${formatMoney(maxRiskUSDT)} (${riskPct}%):` : "Action:"}</span>
+              <span>${s.isActionable ? `Risk ${formatMoney(maxRiskUSDT)} (<span class="pct-amber">${riskPct}%</span>):` : "Action:"}</span>
               <strong>${s.isActionable ? `${isLongBias ? "Long" : "Short"} ${units.toFixed(4)} ${s.ticker.split("/")[0]} (~${formatMoney(positionNotional)})` : `Wait for ${s.preferredSide} Trigger`}</strong>
             </div>
           </div>
@@ -1436,7 +1708,7 @@ Reply in strict JSON with exactly two keys:
         <div class="stat-chip" style="color: var(--green);"><span>Target Hit:</span> <strong>${targetHits}</strong></div>
         <div class="stat-chip" style="color: var(--red);"><span>Stop-Loss Hit:</span> <strong>${slHits}</strong></div>
         <div class="stat-chip" style="color: var(--accent);"><span>Open:</span> <strong>${openCount}</strong></div>
-        <div class="stat-chip"><span>Live Accuracy:</span> <strong>${winRate}</strong></div>
+        <div class="stat-chip accuracy-chip"><span>Live Accuracy:</span> <strong class="accuracy-value">${winRate}</strong></div>
       `;
 
       if (!history.length) {
@@ -1446,6 +1718,8 @@ Reply in strict JSON with exactly two keys:
 
       tbody.innerHTML = history.map(item => {
         const isSelected = selectedIds.has(item.id);
+        const itemScore = item.score || 70;
+        const scorePillClass = itemScore >= 70 ? "table-score-high" : "table-score-mid";
         let badge = `<span class="status-pill status-open">OPEN</span>`;
         if (item.status === "TARGET_HIT") badge = `<span class="status-pill status-target">TARGET HIT</span>`;
         else if (item.status === "STOPLOSS_HIT") badge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
@@ -1458,7 +1732,7 @@ Reply in strict JSON with exactly two keys:
             <td>${item.dateStr} <span style="color:var(--muted);font-size:0.78rem;">${item.timeStr}</span></td>
             <td><strong>${item.ticker}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${item.tfLabel})</span></td>
             <td><span class="dir-pill ${item.side === "SHORT" ? "dir-short" : "dir-long"}">${item.side === "SHORT" ? "▼ SHORT" : "▲ LONG"}</span></td>
-            <td><strong>${item.score || 70}%</strong></td>
+            <td><span class="table-score-pill ${scorePillClass}">${itemScore}%</span></td>
             <td style="color:var(--accent);">${formatMoney(item.entryPrice)}</td>
             <td style="color:var(--red);">${formatMoney(item.stopLoss)}</td>
             <td style="color:var(--green);">${formatMoney(item.targetPrice)}</td>
@@ -1504,6 +1778,7 @@ Reply in strict JSON with exactly two keys:
 
           if (hasApiKey && aiMode === "AUTO_HIGH" && setup.isActionable && !aiQuotaExhausted) {
             setup.aiAnalysis = await runGeminiCatalystCheck(setup, false);
+            applyAiScoreAdjustment(setup);
           }
 
           results.push(setup);
@@ -1517,7 +1792,7 @@ Reply in strict JSON with exactly two keys:
 
       if (autoLog) {
         currentSetups
-          .filter(s => s.isActionable && s.aiAnalysis?.verdict !== "VETO")
+          .filter(s => s.isActionable)
           .reverse()
           .forEach(s => addSetupToHistory(s));
       }
@@ -1547,9 +1822,9 @@ Reply in strict JSON with exactly two keys:
 
     function exportCSV() {
       if (!currentSetups.length) return;
-      const headers = ["Pair", "Timeframe", "Signal", "Trend_Bias", "Confidence_Score", "AI_Verdict", "Live_Price_USDT", "Stop_Loss_USDT", "Target_USDT", "Setup"];
+      const headers = ["Pair", "Timeframe", "Signal", "Trend_Bias", "Confidence_Score", "Base_Tech_Score", "AI_Verdict", "Live_Price_USDT", "Stop_Loss_USDT", "Target_USDT", "Setup"];
       const rows = currentSetups.map(s => [
-        s.ticker, s.tfLabel, s.side, s.preferredSide, `${s.score}%`,
+        s.ticker, s.tfLabel, s.side, s.preferredSide, `${s.score}%`, `${s.baseScore}%`,
         s.aiAnalysis?.verdict || "NONE",
         s.cmp.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2),
         `"${s.strategy}"`
@@ -1557,7 +1832,7 @@ Reply in strict JSON with exactly two keys:
       const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `Hybrid_AI_Crypto_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `Confidence_Scored_Crypto_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
     }
 
