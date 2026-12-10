@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — 70%+ Win-Rate Crypto Swing Agent & Backtester</title>
+  <title>AlphaPulse Pro — High-Win-Rate & Positive-Expectancy Crypto Swing Agent</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -784,9 +784,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">70%+ Win-Rate Mean-Reversion Engine</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Positive-Expectancy 1H & 4H Swing Engine</span></h1>
         <p class="subtitle">
-          Bollinger(20, 2.2) + RSI(14) Extremes + 2.4× ATR Wick-Shield Stop + Breakeven Trail + 1:1.1 Mean-Snap Target
+          Timeframe-Calibrated Targets (1H: 1.45R | 4H: 1.15R) + Dual 4H/1D Regime Lock + Delayed Breakeven (+1.05R)
         </p>
       </div>
       <div class="header-actions">
@@ -816,7 +816,7 @@
         <select id="strictnessSelect" onchange="runHighProbScreener()">
           <option value="75" selected>Ultra-Sniper (Score ≥ 75%)</option>
           <option value="70">Sniper Mode (Score ≥ 70%)</option>
-          <option value="60">Active Mode (Score ≥ 60%)</option>
+          <option value="65">Active Mode (Score ≥ 65%)</option>
         </select>
       </div>
       <div class="control-group">
@@ -881,8 +881,8 @@
     <section class="panel-section">
       <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Strategy Historical Backtester (70%+ Win-Rate Engine)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Tests Bollinger(20, 2.2) + RSI Exhaustion + 2.4× ATR Wick-Shield Stop + Breakeven Trail at +0.65R on 1,000 real Binance candles.</p>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Strategy Historical Backtester (Profit-Optimized 1H & 4H)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Uses 1.45R targets on 1H (1.15R on 4H), delayed Breakeven at +1.05R so winners run, and a 3-candle cooldown after any stop-loss.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -903,8 +903,8 @@
         <div class="control-group">
           <label>Trigger Timeframe</label>
           <select id="btIntervalSelect">
-            <option value="4h" selected>4H Swing (Up to ~160 Days)</option>
-            <option value="1h">1H Scalp-Swing (Up to ~40 Days)</option>
+            <option value="1h" selected>1H Scalp-Swing (1.45R Target)</option>
+            <option value="4h">4H Swing (1.15R Target)</option>
           </select>
         </div>
         <div class="control-group">
@@ -925,7 +925,7 @@
         <div class="control-group">
           <label>Breakeven Trail</label>
           <select id="btBreakevenSelect">
-            <option value="ON" selected>Auto-Lock BE at +0.65R</option>
+            <option value="ON" selected>Lock BE at +1.05R (Let Winners Run)</option>
             <option value="OFF">Off (Fixed SL/TP)</option>
           </select>
         </div>
@@ -940,7 +940,7 @@
       </div>
 
       <div id="btStatusText" style="font-size: 0.82rem; color: var(--muted); margin-bottom: 12px;">
-        Click <strong>▶ Run Historical Backtest</strong> to verify win rate on real historical candles.
+        Click <strong>▶ Run Historical Backtest</strong> to verify win rate and net profit on real historical candles.
       </div>
 
       <div id="btStatsRow" class="stats-row"></div>
@@ -1029,17 +1029,17 @@
 
     const PAIRS_CONFIG = {
       BTC_ETH: [
-        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Snap / 1D Regime" },
-        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Snap / 1D Regime" },
-        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Snap / 1D Regime" },
-        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Snap / 1D Regime" }
+        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (1.15R)" },
+        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (1.15R)" },
+        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing (1.45R)" },
+        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing (1.45R)" }
       ],
       MAJORS: [
-        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Snap / 1D Regime" },
-        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Snap / 1D Regime" },
-        { symbol: "SOLUSDT", ticker: "SOL/USDT", name: "Solana", triggerTf: "4h", tfLabel: "4H Snap / 1D Regime" },
-        { symbol: "BNBUSDT", ticker: "BNB/USDT", name: "BNB", triggerTf: "4h", tfLabel: "4H Snap / 1D Regime" },
-        { symbol: "XRPUSDT", ticker: "XRP/USDT", name: "XRP", triggerTf: "4h", tfLabel: "4H Snap / 1D Regime" }
+        { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (1.15R)" },
+        { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (1.15R)" },
+        { symbol: "SOLUSDT", ticker: "SOL/USDT", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing (1.15R)" },
+        { symbol: "BNBUSDT", ticker: "BNB/USDT", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing (1.15R)" },
+        { symbol: "XRPUSDT", ticker: "XRP/USDT", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing (1.15R)" }
       ]
     };
 
@@ -1193,7 +1193,7 @@
       return slice.reduce((a, b) => a + b, 0) / len;
     }
 
-    function calcBollinger(prices, period = 20, mult = 2.2) {
+    function calcBollinger(prices, period = 20, mult = 2.15) {
       const slice = prices.slice(-period);
       const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
       const variance = slice.reduce((acc, p) => acc + Math.pow(p - mean, 2), 0) / slice.length;
@@ -1225,8 +1225,9 @@
       return recent.reduce((a, b) => a + b, 0) / period;
     }
 
-    // --- 70%+ Win-Rate Mean-Reversion Snap Scoring Core ---
-    function scoreCandleSnapshot(triggerCandlesSlice, dailyCandlesSlice) {
+    // --- Profit-Optimized Scoring Core (Timeframe-Calibrated 1H vs 4H) ---
+    function scoreCandleSnapshot(triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
+      const is1H = triggerTf === "1h";
       const dailyCloses = dailyCandlesSlice.map(c => c.close);
       const dailyEma50 = calcEMA(dailyCloses, 50).slice(-1)[0];
       const dailyEma100 = calcEMA(dailyCloses, Math.min(100, dailyCloses.length)).slice(-1)[0];
@@ -1240,46 +1241,49 @@
       const cmp = last.close;
 
       const ema20Series = calcEMA(closes, 20);
-      const ema20 = ema20Series[ema20Series.length - 1];
-      const bb = calcBollinger(closes, 20, 2.2); // 2.2 StdDev filters out normal noise
+      const ema50Local = calcEMA(closes, Math.min(50, closes.length)).slice(-1)[0];
+      const bb = calcBollinger(closes, 20, 2.15);
       const rsi14 = calcRSI(closes, 14);
       const atr14 = calcATR(triggerCandlesSlice, 14);
       const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
       const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
 
-      // Determine setup direction based on which band/exhaustion side is stretched
+      // Determine setup direction based on which outer band is stretched
       const distToLower = (cmp - bb.lower) / (bb.middle - bb.lower || 1);
       const distToUpper = (bb.upper - cmp) / (bb.upper - bb.middle || 1);
       const isLongCandidate = distToLower <= distToUpper;
       const preferredSide = isLongCandidate ? "LONG" : "SHORT";
 
-      // Pillar 1: Macro Regime Filter (0–25 pts)
-      // Longs allowed when 1D Price > 1D 100-EMA (or 1D RSI > 42, not in freefall crash)
-      // Shorts ONLY allowed when 1D Price < 1D 50-EMA (strictly avoiding counter-trend shorts in bull markets)
+      // Pillar 1: Dual-Trend Regime Filter (0–25 pts)
+      // On 1H, require BOTH 1D regime AND local 50-EMA alignment so we never buy into a local 1H breakdown
       let trendPts = 0;
       let regimeHealthy = false;
       if (preferredSide === "LONG") {
-        regimeHealthy = (dailyPrice > dailyEma100) || (dailyRsi >= 42);
-        if (dailyPrice > dailyEma50) trendPts = 25;
+        const macroOk = (dailyPrice > dailyEma100) || (dailyRsi >= 44);
+        const localOk = !is1H || (cmp >= ema50Local * 0.988);
+        regimeHealthy = macroOk && localOk;
+        if (dailyPrice > dailyEma50 && cmp >= ema50Local) trendPts = 25;
         else if (regimeHealthy) trendPts = 20;
         else trendPts = 5;
       } else {
-        regimeHealthy = (dailyPrice < dailyEma50) && (dailyRsi <= 55);
+        const macroBear = (dailyPrice < dailyEma50) && (dailyRsi <= 54);
+        const localBear = !is1H || (cmp <= ema50Local * 1.012);
+        regimeHealthy = macroBear && localBear;
         if (regimeHealthy) trendPts = 25;
-        else trendPts = 0; // Hard block against shorting bull markets
+        else trendPts = 0;
       }
 
-      // Pillar 2: Bollinger(20, 2.2) Extreme Stretch (0–30 pts)
+      // Pillar 2: Bollinger(20, 2.15) Extreme Stretch (0–30 pts)
       let bandPts = 0;
       if (preferredSide === "LONG") {
         if (last.low <= bb.lower) bandPts = 30;
-        else if (last.low <= bb.lower * 1.005) bandPts = 24;
-        else if (distToLower <= 0.25) bandPts = 15;
+        else if (last.low <= bb.lower * 1.004) bandPts = 25;
+        else if (distToLower <= 0.22) bandPts = 16;
         else bandPts = Math.max(0, Math.round((1 - distToLower) * 12));
       } else {
         if (last.high >= bb.upper) bandPts = 30;
-        else if (last.high >= bb.upper * 0.995) bandPts = 24;
-        else if (distToUpper <= 0.25) bandPts = 15;
+        else if (last.high >= bb.upper * 0.996) bandPts = 25;
+        else if (distToUpper <= 0.22) bandPts = 16;
         else bandPts = Math.max(0, Math.round((1 - distToUpper) * 12));
       }
 
@@ -1297,38 +1301,46 @@
         else if (rsi14 >= 55) rsiPts = 8;
       }
 
-      // Pillar 4: Rejection Wick / Reversal Candle + Volume Confirmation (0–20 pts)
+      // Pillar 4: Confirmed Reversal Candle + Volume Surge (0–20 pts)
+      // Require actual green/red body confirmation so we don't catch falling knives mid-drop
       const candleRange = Math.max(0.0001, last.high - last.low);
       const lowerWickRatio = (Math.min(last.open, last.close) - last.low) / candleRange;
       const upperWickRatio = (last.high - Math.max(last.open, last.close)) / candleRange;
 
       let triggerPts = 0;
+      let confirmedReversal = false;
       if (preferredSide === "LONG") {
-        const bullishBounce = (last.close > last.open) || (lowerWickRatio >= 0.42) || (last.close > prev.close);
-        if (bullishBounce) triggerPts += 12;
+        confirmedReversal = (last.close > last.open) || (lowerWickRatio >= 0.48 && last.close >= prev.close);
+        if (confirmedReversal) triggerPts += 12;
       } else {
-        const bearishReject = (last.close < last.open) || (upperWickRatio >= 0.42) || (last.close < prev.close);
-        if (bearishReject) triggerPts += 12;
+        confirmedReversal = (last.close < last.open) || (upperWickRatio >= 0.48 && last.close <= prev.close);
+        if (confirmedReversal) triggerPts += 12;
       }
-      if (volRatio >= 1.1) triggerPts += 8;
-      else if (volRatio >= 0.85) triggerPts += 5;
+      if (volRatio >= 1.15) triggerPts += 8;
+      else if (volRatio >= 0.9) triggerPts += 5;
 
-      // Hard cap score at 55 if macro regime rejects the direction (e.g. shorting a bull market)
       let baseScore = Math.min(100, trendPts + bandPts + rsiPts + triggerPts);
-      if (!regimeHealthy) baseScore = Math.min(55, baseScore);
+      if (!regimeHealthy || !confirmedReversal) {
+        baseScore = Math.min(60, baseScore);
+      }
 
-      // Wick-Shield Stop (2.4x ATR) & High-Probability Mean-Snap Target (1.05x Risk)
+      // Timeframe-Calibrated Risk/Reward:
+      // 1H uses 2.1x ATR stop with 1.45R target so each win outpaces fees & losses cleanly
+      // 4H uses 2.3x ATR stop with 1.15R target for high-probability swing snaps
+      const atrMult = is1H ? 2.1 : 2.3;
+      const rrMult = is1H ? 1.45 : 1.15;
+
       let stopLoss, targetPrice, strategyName;
       if (preferredSide === "LONG") {
-        stopLoss = Math.min(cmp - (2.4 * atr14), last.low - (0.6 * atr14));
-        const risk = Math.max(cmp * 0.005, cmp - stopLoss);
-        targetPrice = cmp + (1.05 * risk);
-        strategyName = "BB(2.2) Lower Snap + RSI Exhaustion";
+        stopLoss = Math.min(cmp - (atrMult * atr14), last.low - (0.4 * atr14));
+        const risk = Math.max(cmp * 0.004, cmp - stopLoss);
+        targetPrice = cmp + (rrMult * risk);
+        strategyName = is1H ? "1H BB(2.15) Reversal (1.45R)" : "4H BB(2.15) Snap (1.15R)";
       } else {
-        stopLoss = Math.max(cmp + (2.4 * atr14), last.high + (0.6 * atr14));
-        const risk = Math.max(cmp * 0.005, stopLoss - cmp);
-        targetPrice = cmp - (1.05 * risk);
-        strategyName = "BB(2.2) Upper Fade + Bearish Regime";
+        stopLoss = Math.max(cmp + (atrMult * atr14), last.high + (0.4 * atr14));
+        const risk = Math.max(cmp * 0.004, stopLoss - cmp);
+        targetPrice = cmp - (rrMult * risk);
+        strategyName = is1H ? "1H Bearish BB Fade (1.45R)" : "4H Bearish BB Fade (1.15R)";
       }
 
       return {
@@ -1340,6 +1352,8 @@
         bandPts,
         rsiPts,
         triggerPts,
+        rrMult,
+        atrMult,
         cmp,
         stopLoss,
         targetPrice,
@@ -1352,7 +1366,7 @@
       };
     }
 
-    // --- Historical Backtesting Engine (With Breakeven Trail & Zero Look-Ahead) ---
+    // --- Historical Backtesting Engine (With Delayed Breakeven + Post-SL Cooldown) ---
     async function runStrategyBacktest() {
       const btn = document.getElementById("runBacktestBtn");
       const statusEl = document.getElementById("btStatusText");
@@ -1379,6 +1393,7 @@
         const closedTrigger = triggerCandles.slice(0, -1);
         const trades = [];
         let activeTrade = null;
+        let cooldownUntilBar = 0;
         let equity = startCapital;
         let peakEquity = startCapital;
         let maxDrawdownPct = 0;
@@ -1392,7 +1407,6 @@
             let exitPrice = null;
 
             if (activeTrade.side === "LONG") {
-              // Check stop-loss first (conservative)
               if (bar.low <= activeTrade.currentStop) {
                 exitReason = activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT";
                 exitPrice = activeTrade.currentStop;
@@ -1400,8 +1414,8 @@
                 exitReason = "TARGET_HIT";
                 exitPrice = activeTrade.targetPrice;
               } else if (useBreakeven && !activeTrade.beLocked) {
-                // Lock breakeven (+0.15% buffer to cover fees) once price reaches +0.65R
-                const beTrigger = activeTrade.entryPrice + (0.65 * activeTrade.initialRisk);
+                // Only lock breakeven once price reaches +1.05R so 1H retests don't choke winners
+                const beTrigger = activeTrade.entryPrice + (1.05 * activeTrade.initialRisk);
                 if (bar.high >= beTrigger) {
                   activeTrade.currentStop = activeTrade.entryPrice * (1 + roundTripFee + 0.0005);
                   activeTrade.beLocked = true;
@@ -1415,7 +1429,7 @@
                 exitReason = "TARGET_HIT";
                 exitPrice = activeTrade.targetPrice;
               } else if (useBreakeven && !activeTrade.beLocked) {
-                const beTrigger = activeTrade.entryPrice - (0.65 * activeTrade.initialRisk);
+                const beTrigger = activeTrade.entryPrice - (1.05 * activeTrade.initialRisk);
                 if (bar.low <= beTrigger) {
                   activeTrade.currentStop = activeTrade.entryPrice * (1 - roundTripFee - 0.0005);
                   activeTrade.beLocked = true;
@@ -1435,6 +1449,10 @@
               const dd = ((peakEquity - equity) / peakEquity) * 100;
               if (dd > maxDrawdownPct) maxDrawdownPct = dd;
 
+              if (exitReason === "STOPLOSS_HIT") {
+                cooldownUntilBar = i + 3; // Wait 3 candles after a stop-out before re-entering
+              }
+
               trades.push({
                 ...activeTrade,
                 exitTime: bar.closeTime,
@@ -1449,12 +1467,14 @@
             continue;
           }
 
+          if (i < cooldownUntilBar) continue;
+
           // 2. Evaluate new entry using ONLY past closed candles
           const triggerWindow = closedTrigger.slice(Math.max(0, i - 79), i + 1);
           const validDailyWindow = dailyCandles.filter(d => d.closeTime <= bar.closeTime);
           if (validDailyWindow.length < 55) continue;
 
-          const snap = scoreCandleSnapshot(triggerWindow, validDailyWindow.slice(-110));
+          const snap = scoreCandleSnapshot(triggerWindow, validDailyWindow.slice(-110), interval);
           if (snap.baseScore >= minScore) {
             const riskPerUnit = Math.abs(snap.cmp - snap.stopLoss);
             if (riskPerUnit <= 0) continue;
@@ -1533,7 +1553,6 @@
       const beExits = closedTrades.filter(t => t.outcome === "BREAKEVEN_EXIT");
       const losses = closedTrades.filter(t => t.outcome === "STOPLOSS_HIT");
 
-      // Win rate counts non-losing completed trades (Targets + Breakeven) vs Full Stop-Losses
       const nonLossRate = closedTrades.length > 0
         ? (((wins.length + beExits.length) / closedTrades.length) * 100).toFixed(1) + "%"
         : "—";
@@ -1554,7 +1573,7 @@
         <div class="stat-chip"><span>Trades (TP/BE/SL):</span> <strong>${wins.length} / ${beExits.length} / ${losses.length}</strong></div>
         <div class="stat-chip"><span>Profit Factor:</span> <strong style="color: var(--accent);">${profitFactor}</strong></div>
         <div class="stat-chip"><span>Net Return:</span> <strong style="color: ${Number(totalReturnPct) >= 0 ? "var(--green)" : "var(--red)"};">${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%</strong></div>
-        <div class="stat-chip"><span>Max Drawdown:</span> <strong style="color: var(--red);">-${maxDrawdownPct.toFixed(2)}%</strong></div>
+        <div class="stat-chip"><span>End Equity:</span> <strong>${formatMoney(finalEquity)}</strong></div>
       `;
 
       if (!trades.length) {
@@ -1704,17 +1723,17 @@ Reply in strict JSON with exactly two keys:
     // --- Live Setup Evaluator ---
     function evaluateHighProbSetup(cfg, triggerCandles, dailyCandles) {
       const minScore = Number(document.getElementById("strictnessSelect").value) || 75;
-      const snap = scoreCandleSnapshot(triggerCandles, dailyCandles);
+      const snap = scoreCandleSnapshot(triggerCandles, dailyCandles, cfg.triggerTf);
       const closes = triggerCandles.map(c => c.close);
 
       const checks = [
         {
-          label: snap.regimeHealthy ? `1D Regime OK (${snap.preferredSide})` : "1D Regime Blocks Trade",
+          label: snap.regimeHealthy ? `Dual Trend OK (${snap.preferredSide})` : "Trend Regime Blocks Trade",
           pts: `${snap.trendPts}/25`,
           pass: snap.trendPts >= 20
         },
         {
-          label: snap.preferredSide === "LONG" ? "Lower BB(2.2) Stretch" : "Upper BB(2.2) Stretch",
+          label: snap.preferredSide === "LONG" ? "Lower BB(2.15) Stretch" : "Upper BB(2.15) Stretch",
           pts: `${snap.bandPts}/30`,
           pass: snap.bandPts >= 24
         },
@@ -1724,7 +1743,7 @@ Reply in strict JSON with exactly two keys:
           pass: snap.rsiPts >= 20
         },
         {
-          label: `Wick/Bounce + Vol (${snap.volRatio.toFixed(2)}×)`,
+          label: `Reversal + Vol (${snap.volRatio.toFixed(2)}×)`,
           pts: `${snap.triggerPts}/20`,
           pass: snap.triggerPts >= 15
         }
@@ -1743,6 +1762,8 @@ Reply in strict JSON with exactly two keys:
         baseScore: snap.baseScore,
         score: snap.baseScore,
         aiDelta: 0,
+        rrMult: snap.rrMult,
+        atrMult: snap.atrMult,
         checks,
         cmp: snap.cmp,
         strategy: snap.strategyName,
@@ -1760,9 +1781,9 @@ Reply in strict JSON with exactly two keys:
       applyAiScoreAdjustment(setup);
 
       if (setup.isActionable) {
-        setup.rationale = `High-probability ${snap.preferredSide} snap (${setup.score}%): Price stretched into outer Bollinger(2.2) band with RSI(14) at ${snap.rsi14.toFixed(1)}. Uses 2.4× ATR wick-shield stop (${formatMoney(snap.stopLoss)}) and locks breakeven at +0.65R toward ${formatMoney(snap.targetPrice)}.`;
+        setup.rationale = `Confirmed ${snap.preferredSide} snap (${setup.score}%): Price stretched into outer Bollinger(2.15) band with RSI(14) at ${snap.rsi14.toFixed(1)} and confirmed reversal candle. Uses ${snap.atrMult}× ATR stop (${formatMoney(snap.stopLoss)}) and ${snap.rrMult}R target (${formatMoney(snap.targetPrice)}).`;
       } else {
-        setup.rationale = `Confidence ${setup.score}% (< ${minScore}% required): Waiting for ${snap.preferredSide === "LONG" ? "price to pierce the lower Bollinger(2.2) band with RSI ≤ 35" : "price to spike into the upper Bollinger(2.2) band with RSI ≥ 65 in a confirmed 1D downtrend"}.`;
+        setup.rationale = `Confidence ${setup.score}% (< ${minScore}% required): Waiting for ${snap.preferredSide === "LONG" ? "price to pierce the lower Bollinger(2.15) band with RSI ≤ 35 and a green reversal candle" : "price to spike into the upper Bollinger(2.15) band with RSI ≥ 65 and a red rejection candle"}.`;
       }
 
       return setup;
@@ -1825,13 +1846,13 @@ Reply in strict JSON with exactly two keys:
 
         const aiDeltaNote = s.aiDelta !== 0
           ? ` (Tech ${s.baseScore}% ${s.aiDelta > 0 ? "+" + s.aiDelta : s.aiDelta}% AI)`
-          : " (BB 2.2 + RSI Snap)";
+          : " (BB 2.15 + RSI Snap)";
 
         const bannerText = s.isActionable
           ? (isLongBias ? "▲ GO LONG (BUY SNAP)" : "▼ GO SHORT (SELL FADE)")
           : (isLongBias ? "⏸ WAIT — TREND BIAS: LONG" : "⏸ WAIT — TREND BIAS: SHORT");
 
-        const bannerSub = s.isActionable ? "BE Lock @ +0.65R" : "Extreme Pending";
+        const bannerSub = s.isActionable ? "BE Lock @ +1.05R" : "Extreme Pending";
 
         let aiHtml = "";
         if (s.aiLoading) {
@@ -1912,12 +1933,12 @@ Reply in strict JSON with exactly two keys:
                 <span class="pct-badge pct-neutral">0.0%</span>
               </div>
               <div class="level-box">
-                <span class="lbl">STOP (2.4× ATR)</span>
+                <span class="lbl">STOP (${s.atrMult}× ATR)</span>
                 <strong class="sl">${formatMoney(s.stopLoss)}</strong>
                 <span class="pct-badge pct-sl">${slPct > 0 ? "+" + slPct : slPct}%</span>
               </div>
               <div class="level-box">
-                <span class="lbl">TARGET (1.05R)</span>
+                <span class="lbl">TARGET (${s.rrMult}R)</span>
                 <strong class="target">${formatMoney(s.targetPrice)}</strong>
                 <span class="pct-badge pct-target">${tgtPct > 0 ? "+" + tgtPct : tgtPct}%</span>
               </div>
@@ -1925,7 +1946,7 @@ Reply in strict JSON with exactly two keys:
 
             <div class="metrics">
               <span>Setup: <strong>${s.strategy}</strong></span>
-              <span>Trail: <strong>BE @ +0.65R</strong></span>
+              <span>Trail: <strong>BE @ +1.05R</strong></span>
               <span>Vol: <strong>${s.volRatio.toFixed(2)}×</strong></span>
             </div>
 
