@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AlphaPulse Pro — High-Accuracy BTC & ETH Swing Agent</title>
+  <title>AlphaPulse Pro — AI + Technical BTC & ETH Swing Agent</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -12,6 +12,7 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --purple: #a78bfa;
       --green: #10b981;
       --red: #ef4444;
       --amber: #f59e0b;
@@ -21,22 +22,25 @@
     .container { max-width: 1200px; margin: 0 auto; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
     h1 { font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-    .badge { font-size: 0.75rem; background: rgba(16, 185, 129, 0.15); color: var(--green); padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge { font-size: 0.75rem; background: rgba(167, 139, 250, 0.16); color: var(--purple); padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(167, 139, 250, 0.35); }
     .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 24px; }
     .control-group { display: flex; flex-direction: column; gap: 4px; }
     label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    input[type="number"], select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; }
+    input[type="number"], input[type="password"], select { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; }
     input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
     button { background: var(--accent); color: #0b0f19; font-weight: 700; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 0.88rem; transition: opacity 0.2s; }
     button:hover { opacity: 0.9; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.ai-btn { background: rgba(167, 139, 250, 0.16); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.35); }
     button.danger { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.35); }
     button.small { padding: 6px 10px; font-size: 0.78rem; }
     .status-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; }
-    .live-pill { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem; }
+    .pill { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem; }
     .live-ok { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
     .live-err { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .ai-ok { background: rgba(167, 139, 250, 0.15); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.35); }
+    .ai-warn { background: rgba(245, 158, 11, 0.15); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.35); }
     .timer-pill { background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.3); padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; margin-bottom: 40px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
@@ -53,11 +57,18 @@
     .score-high { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
     .score-low { background: rgba(245, 158, 11, 0.14); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.3); }
 
-    /* Prominent Long vs Short Decision Banner */
+    /* Trade Bias Banner */
     .bias-banner { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 8px; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.02em; }
     .bias-long { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.38); color: var(--green); }
     .bias-short { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.38); color: var(--red); }
     .bias-sub { font-size: 0.76rem; font-weight: 600; opacity: 0.9; }
+
+    /* AI Insight Box */
+    .ai-box { background: rgba(167, 139, 250, 0.09); border: 1px solid rgba(167, 139, 250, 0.3); border-radius: 8px; padding: 10px 12px; font-size: 0.82rem; color: #e2e8f0; }
+    .ai-box-header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--purple); margin-bottom: 4px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .ai-verdict-approve { color: var(--green); }
+    .ai-verdict-caution { color: var(--amber); }
+    .ai-verdict-veto { color: var(--red); }
 
     .checklist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 0.78rem; background: var(--bg); padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
     .chk-pass { color: var(--green); }
@@ -93,9 +104,9 @@
   <div class="container">
     <header>
       <div>
-        <h1>AlphaPulse Pro <span class="badge">High-Win-Rate 1D + 4H Confluence</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Hybrid AI + Technical Swing Agent</span></h1>
         <p style="color: var(--muted); font-size: 0.9rem; margin-top: 4px;">
-          4-Filter Gatekeeper (1D Trend Lock + 4H Bollinger/RSI Exhaustion + Volume Reversal) • Latest 20 Tracker
+          4-Filter Technical Engine + Optional Gemini AI News/Catalyst Gatekeeper (Auto-Fallback on Quota Limit)
         </p>
       </div>
       <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -113,7 +124,7 @@
         </select>
       </div>
       <div class="control-group">
-        <label>Direction Filter / Sort</label>
+        <label>Direction Filter</label>
         <select id="directionFilterSelect" onchange="renderCards()">
           <option value="ALL">All Setups (Sorted by Score)</option>
           <option value="LONG">Long Setups Only (▲ Buy)</option>
@@ -123,19 +134,19 @@
       <div class="control-group">
         <label>Strictness Filter</label>
         <select id="strictnessSelect" onchange="runHighProbScreener()">
-          <option value="70">Sniper Mode (Score ≥ 70% Only)</option>
+          <option value="70">Sniper Mode (Score ≥ 70%)</option>
           <option value="50">Balanced Mode (Score ≥ 50%)</option>
         </select>
       </div>
       <div class="control-group">
         <label>Auto-Refresh</label>
         <select id="refreshIntervalSelect" onchange="updateRefreshInterval()">
+          <option value="0" selected>Off (Manual)</option>
           <option value="5">Every 5 sec</option>
           <option value="10">Every 10 sec</option>
-          <option value="15" selected>Every 15 sec (Default)</option>
+          <option value="15">Every 15 sec</option>
           <option value="30">Every 30 sec</option>
           <option value="60">Every 1 min</option>
-          <option value="0">Off (Manual)</option>
         </select>
       </div>
       <div class="control-group">
@@ -147,26 +158,39 @@
       </div>
       <div class="control-group">
         <label>Capital (USDT)</label>
-        <input type="number" id="capitalInput" value="2500" step="100" style="width: 100px;" onchange="renderCards()" />
+        <input type="number" id="capitalInput" value="2500" step="100" style="width: 95px;" onchange="renderCards()" />
       </div>
       <div class="control-group">
-        <label>Risk / Trade (%)</label>
-        <input type="number" id="riskInput" value="1.5" step="0.25" min="0.25" max="5" style="width: 80px;" onchange="renderCards()" />
+        <label>Risk (%)</label>
+        <input type="number" id="riskInput" value="1.5" step="0.25" min="0.25" max="5" style="width: 75px;" onchange="renderCards()" />
+      </div>
+      <div class="control-group">
+        <label>AI Catalyst Mode</label>
+        <select id="aiModeSelect" onchange="saveAiPrefs(); renderCards();">
+          <option value="AUTO_HIGH">Auto on High-Prob (≥70%)</option>
+          <option value="MANUAL">Manual ("✨ AI Check" Button)</option>
+          <option value="OFF">Off (Pure Technicals)</option>
+        </select>
+      </div>
+      <div class="control-group" style="flex: 1; min-width: 190px;">
+        <label>Gemini API Key (Optional)</label>
+        <input type="password" id="geminiKeyInput" placeholder="AIzaSyDw9U9r_S788wt5_zdpti3-XZMjG_FFzjA" onchange="saveAiPrefs()" />
       </div>
       <div class="control-group">
         <label>History Logging</label>
         <select id="autoLogSelect">
-          <option value="AUTO">Auto-Log Valid Signals (Score ≥ Threshold)</option>
-          <option value="MANUAL">Manual ("+ History" Button)</option>
+          <option value="AUTO">Auto-Log Valid Signals</option>
+          <option value="MANUAL">Manual ("+ History")</option>
         </select>
       </div>
     </div>
 
     <div class="status-bar">
-      <span id="statusText">Running 1D + 4H multi-timeframe confluence check...</span>
+      <span id="statusText">Ready • Auto-refresh is Off (select interval above if needed).</span>
       <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-        <span id="countdownBadge" class="timer-pill">Next refresh: 15s</span>
-        <span id="modeBadge" class="live-pill live-ok">Feed: Initializing...</span>
+        <span id="countdownBadge" class="timer-pill">Auto-refresh: Off</span>
+        <span id="aiStatusBadge" class="pill ai-warn">AI: No Key (Technical Mode)</span>
+        <span id="modeBadge" class="pill live-ok">Feed: Initializing...</span>
       </div>
     </div>
 
@@ -215,16 +239,21 @@
 
   <script>
     const STORAGE_KEY = "alphapulse_pro_crypto_history_v1";
-    const REFRESH_PREF_KEY = "alphapulse_refresh_interval_v1";
+    const REFRESH_PREF_KEY = "alphapulse_refresh_interval_v2";
+    const AI_KEY_PREF = "alphapulse_gemini_api_key_v1";
+    const AI_MODE_PREF = "alphapulse_gemini_mode_v1";
     const MAX_HISTORY_ITEMS = 20;
+
     let usdToInrRate = 84.5;
     let lastFxFetchedAt = 0;
     let currentSetups = [];
     const candleCache = {};
+    const aiVerdictCache = {}; // Caches AI results per symbol+side for 15 mins to protect free quota
     const selectedIds = new Set();
 
     let isScanning = false;
-    let countdownSec = 15;
+    let aiQuotaExhausted = false;
+    let countdownSec = 0;
     let countdownTimerId = null;
 
     const PAIRS_CONFIG = {
@@ -243,12 +272,46 @@
       ]
     };
 
-    // --- Auto-Refresh Timer Management ---
-    function loadRefreshPref() {
-      const saved = localStorage.getItem(REFRESH_PREF_KEY);
-      if (saved !== null) {
-        document.getElementById("refreshIntervalSelect").value = saved;
+    // --- Preferences & Auto-Refresh Management (Default: Off) ---
+    function loadPrefs() {
+      const savedRefresh = localStorage.getItem(REFRESH_PREF_KEY);
+      document.getElementById("refreshIntervalSelect").value = savedRefresh !== null ? savedRefresh : "0";
+
+      const savedKey = localStorage.getItem(AI_KEY_PREF) || "";
+      document.getElementById("geminiKeyInput").value = savedKey;
+
+      const savedAiMode = localStorage.getItem(AI_MODE_PREF) || "AUTO_HIGH";
+      document.getElementById("aiModeSelect").value = savedAiMode;
+
+      updateAiStatusBadge();
+    }
+
+    function saveAiPrefs() {
+      const key = document.getElementById("geminiKeyInput").value.trim();
+      const mode = document.getElementById("aiModeSelect").value;
+      localStorage.setItem(AI_KEY_PREF, key);
+      localStorage.setItem(AI_MODE_PREF, mode);
+      aiQuotaExhausted = false; // Reset quota flag if user enters a new key or changes mode
+      updateAiStatusBadge();
+    }
+
+    function updateAiStatusBadge() {
+      const badge = document.getElementById("aiStatusBadge");
+      const key = document.getElementById("geminiKeyInput").value.trim();
+      const mode = document.getElementById("aiModeSelect").value;
+
+      if (mode === "OFF" || !key) {
+        badge.className = "pill ai-warn";
+        badge.textContent = mode === "OFF" ? "AI: Disabled (Technical Mode)" : "AI: No Key (Technical Mode)";
+        return;
       }
+      if (aiQuotaExhausted) {
+        badge.className = "pill ai-warn";
+        badge.textContent = "AI: Limit Reached → Technical Fallback Active";
+        return;
+      }
+      badge.className = "pill ai-ok";
+      badge.textContent = "AI: Gemini Connected";
     }
 
     function updateRefreshInterval() {
@@ -297,7 +360,7 @@
     }
 
     async function updateUsdInrRate() {
-      if (Date.now() - lastFxFetchedAt < 300000) return; // Refresh FX rate every 5 min
+      if (Date.now() - lastFxFetchedAt < 300000) return;
       try {
         const res = await fetch("https://open.er-api.com/v6/latest/USD");
         const data = await res.json();
@@ -310,7 +373,7 @@
 
     async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
       const cacheKey = `${symbol}_${interval}`;
-      const ttl = interval === "1d" ? 60000 : 3000; // 3s cache for trigger TFs so 5s refresh fetches fresh ticks
+      const ttl = interval === "1d" ? 60000 : 3000;
       if (candleCache[cacheKey] && Date.now() - candleCache[cacheKey].fetchedAt < ttl) {
         return candleCache[cacheKey].data;
       }
@@ -341,6 +404,100 @@
         } catch {}
       }
       throw new Error(`Feed error for ${symbol} ${interval}`);
+    }
+
+    // --- Gemini AI Catalyst & News Gatekeeper (With Graceful Quota Fallback) ---
+    async function runGeminiCatalystCheck(setup, forceRefresh = false) {
+      const apiKey = document.getElementById("geminiKeyInput").value.trim();
+      const aiMode = document.getElementById("aiModeSelect").value;
+
+      if (!apiKey || aiMode === "OFF") return null;
+      if (aiQuotaExhausted && !forceRefresh) return null;
+
+      const cacheKey = `${setup.symbol}_${setup.preferredSide}`;
+      const cached = aiVerdictCache[cacheKey];
+      // Reuse AI verdict for 15 minutes so auto-refresh doesn't burn API quota
+      if (!forceRefresh && cached && Date.now() - cached.timestamp < 900000) {
+        return cached;
+      }
+
+      const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this technical setup:
+Asset: ${setup.name} (${setup.ticker})
+Proposed Direction: ${setup.preferredSide}
+Timeframe: ${setup.tfLabel}
+Current Price: $${setup.cmp.toFixed(2)}
+Stop-Loss: $${setup.stopLoss.toFixed(2)} | Target: $${setup.targetPrice.toFixed(2)}
+Technical Confluence Score: ${setup.score}% (RSI: ${setup.rsi14.toFixed(1)}, Volume Ratio: ${setup.volRatio.toFixed(2)}x)
+
+Reply in strict JSON with exactly two keys:
+{"verdict": "APPROVE" | "CAUTION" | "VETO", "summary": "Max 2 concise sentences explaining current news/macro catalysts and whether to take or skip the trade."}`;
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }],
+            generationConfig: { temperature: 0.2, maxOutputTokens: 220 }
+          })
+        });
+
+        if (res.status === 429 || res.status === 403) {
+          aiQuotaExhausted = true;
+          updateAiStatusBadge();
+          return {
+            verdict: "FALLBACK",
+            summary: "AI quota/rate limit reached — continuing with verified 4-filter technical engine.",
+            timestamp: Date.now()
+          };
+        }
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+        const cleaned = rawText.replace(/```json|```/g, "").trim();
+        let parsed;
+        try {
+          parsed = JSON.parse(cleaned);
+        } catch {
+          parsed = { verdict: "CAUTION", summary: cleaned.slice(0, 220) || "AI check completed." };
+        }
+
+        const result = {
+          verdict: (parsed.verdict || "CAUTION").toUpperCase(),
+          summary: parsed.summary || "No major conflicting news catalysts detected.",
+          timestamp: Date.now()
+        };
+        aiVerdictCache[cacheKey] = result;
+        aiQuotaExhausted = false;
+        updateAiStatusBadge();
+        return result;
+      } catch (err) {
+        console.warn("AI fallback triggered:", err);
+        return {
+          verdict: "FALLBACK",
+          summary: "AI service temporarily unreachable — running on pure technical rules.",
+          timestamp: Date.now()
+        };
+      }
+    }
+
+    async function manualTriggerAiForCard(idx) {
+      const setup = currentSetups[idx];
+      if (!setup) return;
+      const key = document.getElementById("geminiKeyInput").value.trim();
+      if (!key) {
+        alert("Paste your free Google AI Studio API key in the 'Gemini API Key' box first, or keep using the app in pure technical mode.");
+        return;
+      }
+      setup.aiLoading = true;
+      renderCards();
+      setup.aiAnalysis = await runGeminiCatalystCheck(setup, true);
+      setup.aiLoading = false;
+      renderCards();
     }
 
     // --- Technical Math ---
@@ -477,6 +634,7 @@
         rationale = `Gatekeeper HOLD (${score}% < ${minScore}% required): Direction bias is ${preferredSide}, waiting for ${preferredSide === "LONG" ? "a cleaner pullback to 20-EMA / lower Bollinger Band with RSI ≤ 44" : "a stronger rally into 20-EMA / upper Bollinger Band with RSI ≥ 56"} before entering.`;
       }
 
+      const cacheKey = `${cfg.symbol}_${preferredSide}`;
       return {
         symbol: cfg.symbol,
         ticker: cfg.ticker,
@@ -495,6 +653,8 @@
         rsi14,
         volRatio,
         rationale,
+        aiAnalysis: aiVerdictCache[cacheKey] || null,
+        aiLoading: false,
         recentCloses: closes.slice(-30),
         recentEma: ema20Series.slice(-30)
       };
@@ -558,6 +718,29 @@
 
         const bannerSub = s.isActionable ? "Confirmed Entry" : "Pullback Pending";
 
+        // Build AI insight block if available or loading
+        let aiHtml = "";
+        if (s.aiLoading) {
+          aiHtml = `
+            <div class="ai-box">
+              <div class="ai-box-header"><span>✨ Gemini AI Catalyst Check</span><span>Analyzing...</span></div>
+              <div style="color: var(--muted);">Scanning live news & macro catalysts...</div>
+            </div>
+          `;
+        } else if (s.aiAnalysis) {
+          const v = s.aiAnalysis.verdict;
+          const vClass = v === "APPROVE" ? "ai-verdict-approve" : (v === "VETO" ? "ai-verdict-veto" : "ai-verdict-caution");
+          aiHtml = `
+            <div class="ai-box">
+              <div class="ai-box-header">
+                <span>✨ Gemini AI Verdict</span>
+                <span class="${vClass}">${v}</span>
+              </div>
+              <div>${s.aiAnalysis.summary}</div>
+            </div>
+          `;
+        }
+
         return `
           <div class="card ${s.isActionable ? "" : "wait-card"}">
             <div class="card-header">
@@ -569,8 +752,9 @@
                 </div>
                 <div class="sector">${s.name} • <strong>${s.tfLabel}</strong></div>
               </div>
-              <div style="display:flex; gap:6px; align-items:center;">
+              <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
                 <span class="score-pill ${scoreClass}">Score: ${s.score}%</span>
+                <button class="ai-btn small" onclick="manualTriggerAiForCard(${originalIdx})" title="Run Gemini AI News Check">✨ AI</button>
                 <button class="secondary small" onclick="manualMoveToHistory(${originalIdx})">+ History</button>
               </div>
             </div>
@@ -579,6 +763,8 @@
               <span>${bannerText}</span>
               <span class="bias-sub">${bannerSub}</span>
             </div>
+
+            ${aiHtml}
 
             <div class="checklist">
               ${s.checks.map(c => `
@@ -825,6 +1011,8 @@
       const status = document.getElementById("statusText");
       const modeBadge = document.getElementById("modeBadge");
       const scope = document.getElementById("scopeSelect").value;
+      const aiMode = document.getElementById("aiModeSelect").value;
+      const hasApiKey = Boolean(document.getElementById("geminiKeyInput").value.trim());
       const autoLog = document.getElementById("autoLogSelect").value === "AUTO";
       const configs = PAIRS_CONFIG[scope];
 
@@ -840,7 +1028,14 @@
             fetchBinanceCandles(cfg.symbol, cfg.triggerTf, 120),
             fetchBinanceCandles(cfg.symbol, "1d", 90)
           ]);
-          results.push(evaluateHighProbSetup(cfg, triggerCandles, dailyCandles));
+          const setup = evaluateHighProbSetup(cfg, triggerCandles, dailyCandles);
+
+          // Automatically run Gemini AI check only on actionable setups when configured & quota is healthy
+          if (hasApiKey && aiMode === "AUTO_HIGH" && setup.isActionable && !aiQuotaExhausted) {
+            setup.aiAnalysis = await runGeminiCatalystCheck(setup, false);
+          }
+
+          results.push(setup);
         } catch (err) {
           console.error(err);
         }
@@ -850,18 +1045,22 @@
       currentSetups = results;
 
       if (autoLog) {
-        currentSetups.filter(s => s.isActionable).reverse().forEach(s => addSetupToHistory(s));
+        // If AI explicitly issued a VETO, skip auto-logging that trade; otherwise log as normal
+        currentSetups
+          .filter(s => s.isActionable && s.aiAnalysis?.verdict !== "VETO")
+          .reverse()
+          .forEach(s => addSetupToHistory(s));
       }
 
       await evaluateHistoryOutcomes();
 
       const validCount = currentSetups.filter(s => s.isActionable).length;
       if (currentSetups.length > 0) {
-        modeBadge.className = "live-pill live-ok";
+        modeBadge.className = "pill live-ok";
         modeBadge.textContent = `Feed: Live Binance 1D+4H (1 USD = ₹${usdToInrRate.toFixed(2)})`;
         status.textContent = `Scan complete • ${validCount} high-probability setup(s) active (${new Date().toLocaleTimeString()})`;
       } else {
-        modeBadge.className = "live-pill live-err";
+        modeBadge.className = "pill live-err";
         modeBadge.textContent = "Feed: Connection Error";
         status.textContent = "Could not reach Binance public API.";
       }
@@ -872,28 +1071,28 @@
       btn.textContent = "Scan High-Prob Setups";
       isScanning = false;
 
-      // Reset countdown cleanly after manual or scheduled scan finishes
       const intervalSec = Number(document.getElementById("refreshIntervalSelect").value);
       if (intervalSec > 0) countdownSec = intervalSec;
     }
 
     function exportCSV() {
       if (!currentSetups.length) return;
-      const headers = ["Pair", "Timeframe", "Signal", "Trend_Bias", "Confidence_Score", "Live_Price_USDT", "Stop_Loss_USDT", "Target_USDT", "Setup"];
+      const headers = ["Pair", "Timeframe", "Signal", "Trend_Bias", "Confidence_Score", "AI_Verdict", "Live_Price_USDT", "Stop_Loss_USDT", "Target_USDT", "Setup"];
       const rows = currentSetups.map(s => [
         s.ticker, s.tfLabel, s.side, s.preferredSide, `${s.score}%`,
+        s.aiAnalysis?.verdict || "NONE",
         s.cmp.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2),
         `"${s.strategy}"`
       ].join(","));
       const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `HighProb_Crypto_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `Hybrid_AI_Crypto_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      loadRefreshPref();
+      loadPrefs();
       renderHistory();
       runHighProbScreener();
       startAutoRefreshLoop();
