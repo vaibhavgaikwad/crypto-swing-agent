@@ -1,18 +1,11 @@
 // ============================================================================
-// strategies.js — Pure Quantitative Indicators, Market Regime Detector & 2 Strategies
+// strategies.js — ADX(>=22)+VWAP / BB Snap Strategy (Min 5% Profit • 2:1 R:R)
 // ============================================================================
 
-const STRATEGY_CATALOG = {
-  CURRENT_HYBRID: {
-    id: "CURRENT_HYBRID",
-    shortName: "ADX+VWAP / BB Snap",
-    label: "1. ADX(≥22)+VWAP / BB Snap (Hybrid)"
-  },
-  RSI_DIV_RECLAIM: {
-    id: "RSI_DIV_RECLAIM",
-    shortName: "RSI Divergence + 20-EMA",
-    label: "2. RSI Divergence + 20-EMA Reclaim (1.50R)"
-  }
+const STRATEGY_INFO = {
+  id: "CURRENT_HYBRID",
+  shortName: "ADX(≥22)+VWAP / BB Snap",
+  label: "ADX(≥22)+VWAP / BB Snap (2:1 R:R • Min 5% Profit)"
 };
 
 // --- Technical Indicator Math Helpers ---
@@ -112,37 +105,34 @@ function calcATR(candles, period = 14) {
   return recent.reduce((a, b) => a + b, 0) / period;
 }
 
-// ============================================================================
-// MARKET REGIME ANALYZER (Selects Between Strategy 1 & Strategy 2 on Refresh)
-// ============================================================================
-function recommendBestStrategyForMarket(btc4h, eth4h, btc1d, eth1d) {
-  const ethCloses4h = eth4h.map(c => c.close);
-  const ethCloses1d = eth1d.map(c => c.close);
+// --- Helper: Enforce Minimum 5.0% Profit Target & Exact 2:1 Profit-to-Loss Ratio ---
+function computeMin5Pct2to1Levels(entryPrice, side, atr14, atrMult) {
+  const MIN_TARGET_PCT = 0.05; // Minimum 5.0% profit target
+  const RR_RATIO = 2.0;        // Strict 2:1 Reward-to-Risk ratio
 
-  const btcAdx = calcADX(btc4h, 14);
-  const ethAdx = calcADX(eth4h, 14);
-  const avgAdx = (btcAdx + ethAdx) / 2;
+  // Volatility-suggested risk distance, floored so target is always >= 5.0% (risk >= 2.5%)
+  const atrRiskDist = atrMult * atr14;
+  const minRiskDist = entryPrice * (MIN_TARGET_PCT / RR_RATIO); // 2.5% minimum stop distance
+  const riskDist = Math.max(atrRiskDist, minRiskDist);
+  const rewardDist = riskDist * RR_RATIO; // Exactly 2x the stop distance (>= 5.0%)
 
-  const ethRsi4h = calcRSI(ethCloses4h, 14);
-  const ethRsi1d = calcRSI(ethCloses1d, 14);
-
-  if (avgAdx < 24) {
+  if (side === "LONG") {
     return {
-      strategyId: "RSI_DIV_RECLAIM",
-      regimeLabel: `Range / Turning (ADX ${avgAdx.toFixed(0)} • 20-EMA Reclaim)`
+      stopLoss: entryPrice - riskDist,
+      targetPrice: entryPrice + rewardDist
     };
   }
-
   return {
-    strategyId: "CURRENT_HYBRID",
-    regimeLabel: `Active Trend/Snap (ADX ${avgAdx.toFixed(0)} • 1D RSI ${ethRsi1d.toFixed(0)} / 4H RSI ${ethRsi4h.toFixed(0)})`
+    stopLoss: entryPrice + riskDist,
+    targetPrice: entryPrice - rewardDist
   };
 }
 
 // ============================================================================
-// STRATEGY 1: ADX(>=22)+VWAP on 30m / BB Snap on 1H & 4H
+// CORE STRATEGY: ADX(>=22)+VWAP on 30m / BB(2.15) Snap on 1H & 4H
+// Enforces Min 5.0% Profit Target & 2:1 Profit-to-Loss Ratio
 // ============================================================================
-function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
+function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
   const dailyCloses = dailyCandlesSlice.map(c => c.close);
   const dailyEma50 = calcEMA(dailyCloses, 50).slice(-1)[0];
   const dailyPrice = dailyCloses[dailyCloses.length - 1];
@@ -152,6 +142,8 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
   const last = triggerCandlesSlice[triggerCandlesSlice.length - 1];
   const prev = triggerCandlesSlice[triggerCandlesSlice.length - 2];
   const cmp = last.close;
+
+  const rrMult = 2.0; // Strict 2:1 Profit-to-Loss Ratio across all timeframes
 
   if (triggerTf === "30m") {
     const ema9 = calcEMA(closes, 9).slice(-1)[0];
@@ -228,55 +220,39 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
     if (!regimeHealthy || !confirmedCandle) baseScore = Math.min(60, baseScore);
 
     const atrMult = 2.0;
-    const rrMult = 1.35;
-    const beTriggerR = 0.80;
+    const beTriggerR = 1.0; // Locks BE at +1.0R (+2.5% move)
 
-    // Exact "Perfect Entry @ 75%+" price calculation:
-    // On 30m, a 75%+ setup requires dipping into the 21-EMA / VWAP value zone and closing back above 9-EMA & VWAP
-    let perfectEntry75, perfectStop75, perfectTarget75, perfectEntryNote;
-    let stopLoss, targetPrice;
+    const liveLevels = computeMin5Pct2to1Levels(cmp, preferredSide, atr14, atrMult);
+    let perfectEntry75, perfectEntryNote;
 
     if (preferredSide === "LONG") {
       const valueFloor = Math.max(ema50 * 0.997, Math.min(ema21, vwap24));
       const reclaimLevel = Math.max(ema9, vwap24) * 1.0008;
-      // If score is already >75%, current price is valid; otherwise ideal dip/reclaim level is valueFloor -> reclaimLevel
       perfectEntry75 = baseScore > 75 ? cmp : Number(valueFloor.toFixed(4));
-      stopLoss = Math.min(cmp - (atrMult * atr14), Math.min(ema21, last.low) - (0.4 * atr14));
-      const risk = Math.max(cmp * 0.003, cmp - stopLoss);
-      targetPrice = cmp + (rrMult * risk);
-
-      perfectStop75 = Math.min(perfectEntry75 - (atrMult * atr14), ema50 - (0.4 * atr14));
-      const pRisk = Math.max(perfectEntry75 * 0.003, perfectEntry75 - perfectStop75);
-      perfectTarget75 = perfectEntry75 + (rrMult * pRisk);
       perfectEntryNote = `Dip to ${valueFloor.toFixed(2)} & reclaim > ${reclaimLevel.toFixed(2)}`;
     } else {
       const valueCeil = Math.min(ema50 * 1.003, Math.max(ema21, vwap24));
       const reclaimLevel = Math.min(ema9, vwap24) * 0.9992;
       perfectEntry75 = baseScore > 75 ? cmp : Number(valueCeil.toFixed(4));
-      stopLoss = Math.max(cmp + (atrMult * atr14), Math.max(ema21, last.high) + (0.4 * atr14));
-      const risk = Math.max(cmp * 0.003, stopLoss - cmp);
-      targetPrice = cmp - (rrMult * risk);
-
-      perfectStop75 = Math.max(perfectEntry75 + (atrMult * atr14), ema50 + (0.4 * atr14));
-      const pRisk = Math.max(perfectEntry75 * 0.003, perfectStop75 - perfectEntry75);
-      perfectTarget75 = perfectEntry75 - (rrMult * pRisk);
       perfectEntryNote = `Rally to ${valueCeil.toFixed(2)} & reject < ${reclaimLevel.toFixed(2)}`;
     }
 
+    const perfectLevels = computeMin5Pct2to1Levels(perfectEntry75, preferredSide, atr14, atrMult);
+
     return {
       strategyId: "CURRENT_HYBRID",
-      strategyName: "30m ADX(≥22) + VWAP Reclaim",
+      strategyName: "30m ADX(≥22) + VWAP Reclaim (2:1)",
       preferredSide,
       baseScore,
       rrMult,
       atrMult,
       beTriggerR,
       cmp,
-      stopLoss,
-      targetPrice,
+      stopLoss: liveLevels.stopLoss,
+      targetPrice: liveLevels.targetPrice,
       perfectEntry75,
-      perfectStop75,
-      perfectTarget75,
+      perfectStop75: perfectLevels.stopLoss,
+      perfectTarget75: perfectLevels.targetPrice,
       perfectEntryNote,
       rsi14,
       volRatio,
@@ -287,14 +263,14 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
         { label: `Momentum RSI: ${rsi14.toFixed(1)}`, pts: `${rsiPts}/25`, pass: rsiPts >= 17 },
         { label: `Reclaim + Vol (${volRatio.toFixed(2)}×)`, pts: `${triggerPts}/20`, pass: triggerPts >= 15 }
       ],
-      activeSummary: `Confirmed 30m ${preferredSide} reclaim (${baseScore}%): ADX(14) at ${adx14.toFixed(1)} confirms trend, price reclaimed VWAP (${vwap24.toFixed(2)}) & 9-EMA with ${volRatio.toFixed(2)}× volume.`,
+      activeSummary: `Confirmed 30m ${preferredSide} reclaim (${baseScore}%): ADX(14) at ${adx14.toFixed(1)}, reclaimed VWAP (${vwap24.toFixed(2)}) with 2:1 R:R and ≥5.0% profit target.`,
       waitSummary: adx14 < 22
         ? `30m ADX(14) is ${adx14.toFixed(1)} (< 22 chop filter active) — skipping sideways noise.`
         : `Waiting for pullback into 21-EMA/VWAP (${perfectEntryNote}) to reach >75% confidence.`
     };
   }
 
-  // 1H and 4H Current Strategy (BB 2.15 Snap)
+  // 1H and 4H Core Strategy (BB 2.15 Snap with Min 5.0% Target & 2:1 R:R)
   const is1H = triggerTf === "1h";
   const dailyEma100 = calcEMA(dailyCloses, Math.min(100, dailyCloses.length)).slice(-1)[0];
   const dailyRsi = calcRSI(dailyCloses, 14);
@@ -373,48 +349,29 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
   if (!regimeHealthy || !confirmedReversal) baseScore = Math.min(60, baseScore);
 
   const atrMult = is1H ? 2.1 : 2.3;
-  const rrMult = is1H ? 1.45 : 1.15;
-  const beTriggerR = 1.05;
+  const beTriggerR = 1.0;
 
-  // Exact "Perfect Entry @ 75%+" price calculation for 1H & 4H BB(2.15) Snap:
-  // Reaches >75% when price touches/pierces the outer Bollinger Band (2.15) with RSI <= 35 / >= 65
-  let stopLoss, targetPrice, perfectEntry75, perfectStop75, perfectTarget75, perfectEntryNote;
-  if (preferredSide === "LONG") {
-    stopLoss = Math.min(cmp - (atrMult * atr14), last.low - (0.4 * atr14));
-    const risk = Math.max(cmp * 0.004, cmp - stopLoss);
-    targetPrice = cmp + (rrMult * risk);
-
-    perfectEntry75 = baseScore > 75 ? cmp : Number(bb.lower.toFixed(4));
-    perfectStop75 = perfectEntry75 - (atrMult * atr14);
-    const pRisk = Math.max(perfectEntry75 * 0.004, perfectEntry75 - perfectStop75);
-    perfectTarget75 = perfectEntry75 + (rrMult * pRisk);
-    perfectEntryNote = `Lower BB(2.15) snap zone`;
-  } else {
-    stopLoss = Math.max(cmp + (atrMult * atr14), last.high + (0.4 * atr14));
-    const risk = Math.max(cmp * 0.004, stopLoss - cmp);
-    targetPrice = cmp - (rrMult * risk);
-
-    perfectEntry75 = baseScore > 75 ? cmp : Number(bb.upper.toFixed(4));
-    perfectStop75 = perfectEntry75 + (atrMult * atr14);
-    const pRisk = Math.max(perfectEntry75 * 0.004, perfectStop75 - perfectEntry75);
-    perfectTarget75 = perfectEntry75 - (rrMult * pRisk);
-    perfectEntryNote = `Upper BB(2.15) fade zone`;
-  }
+  const liveLevels = computeMin5Pct2to1Levels(cmp, preferredSide, atr14, atrMult);
+  const perfectEntry75 = baseScore > 75
+    ? cmp
+    : Number((preferredSide === "LONG" ? bb.lower : bb.upper).toFixed(4));
+  const perfectEntryNote = preferredSide === "LONG" ? "Lower BB(2.15) snap zone" : "Upper BB(2.15) fade zone";
+  const perfectLevels = computeMin5Pct2to1Levels(perfectEntry75, preferredSide, atr14, atrMult);
 
   return {
     strategyId: "CURRENT_HYBRID",
-    strategyName: is1H ? "1H BB(2.15) Reversal (1.45R)" : "4H BB(2.15) Snap (1.15R)",
+    strategyName: is1H ? "1H BB(2.15) Reversal (2:1)" : "4H BB(2.15) Snap (2:1)",
     preferredSide,
     baseScore,
     rrMult,
     atrMult,
     beTriggerR,
     cmp,
-    stopLoss,
-    targetPrice,
+    stopLoss: liveLevels.stopLoss,
+    targetPrice: liveLevels.targetPrice,
     perfectEntry75,
-    perfectStop75,
-    perfectTarget75,
+    perfectStop75: perfectLevels.stopLoss,
+    perfectTarget75: perfectLevels.targetPrice,
     perfectEntryNote,
     rsi14,
     volRatio,
@@ -425,147 +382,7 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
       { label: `RSI(14): ${rsi14.toFixed(1)}`, pts: `${rsiPts}/25`, pass: rsiPts >= 20 },
       { label: `Reversal + Vol (${volRatio.toFixed(2)}×)`, pts: `${triggerPts}/20`, pass: triggerPts >= 15 }
     ],
-    activeSummary: `Confirmed ${preferredSide} snap (${baseScore}%): Stretched into outer BB(2.15) band with RSI at ${rsi14.toFixed(1)} and confirmed reversal candle.`,
+    activeSummary: `Confirmed ${preferredSide} snap (${baseScore}%): Stretched into outer BB(2.15) band with RSI at ${rsi14.toFixed(1)}, strict 2:1 R:R and ≥5.0% profit target.`,
     waitSummary: `Waiting for ${preferredSide === "LONG" ? "lower BB(2.15) pierce with RSI ≤ 35" : "upper BB(2.15) spike with RSI ≥ 65"} + reversal candle.`
   };
-}
-
-// ============================================================================
-// STRATEGY 2: RSI Divergence + 20-EMA Reclaim (1.50R + BE @ 0.85R)
-// ============================================================================
-function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
-  const dailyCloses = dailyCandlesSlice.map(c => c.close);
-  const dailyEma50 = calcEMA(dailyCloses, 50).slice(-1)[0];
-  const dailyEma100 = calcEMA(dailyCloses, Math.min(100, dailyCloses.length)).slice(-1)[0];
-  const dailyPrice = dailyCloses[dailyCloses.length - 1];
-
-  const closes = triggerCandlesSlice.map(c => c.close);
-  const volumes = triggerCandlesSlice.map(c => c.volume);
-  const last = triggerCandlesSlice[triggerCandlesSlice.length - 1];
-  const prev = triggerCandlesSlice[triggerCandlesSlice.length - 2];
-  const cmp = last.close;
-
-  const ema20Series = calcEMA(closes, 20);
-  const ema20 = ema20Series[ema20Series.length - 1];
-  const rsi14 = calcRSI(closes, 14);
-  const rsi4Ago = calcRSI(closes.slice(0, -4), 14);
-  const rsi8Ago = calcRSI(closes.slice(0, -8), 14);
-  const atr14 = calcATR(triggerCandlesSlice, 14);
-  const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
-  const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
-
-  const recentWindow = triggerCandlesSlice.slice(-6);
-  const priorWindow = triggerCandlesSlice.slice(-18, -6);
-  const recentLow = Math.min(...recentWindow.map(c => c.low));
-  const priorLow = Math.min(...priorWindow.map(c => c.low));
-  const recentHigh = Math.max(...recentWindow.map(c => c.high));
-  const priorHigh = Math.max(...priorWindow.map(c => c.high));
-
-  const bullDivergence = (recentLow <= priorLow * 1.002) && (rsi14 > Math.min(rsi4Ago, rsi8Ago) + 2) && (rsi14 <= 56);
-  const bearDivergence = (recentHigh >= priorHigh * 0.998) && (rsi14 < Math.max(rsi4Ago, rsi8Ago) - 2) && (rsi14 >= 44);
-
-  const preferredSide = bullDivergence ? "LONG" : (bearDivergence ? "SHORT" : (cmp >= ema20 ? "LONG" : "SHORT"));
-
-  let divPts = 0;
-  const hasDiv = preferredSide === "LONG" ? bullDivergence : bearDivergence;
-  if (hasDiv) divPts = 35;
-  else if (preferredSide === "LONG" && rsi14 > rsi4Ago && rsi14 <= 52) divPts = 18;
-  else if (preferredSide === "SHORT" && rsi14 < rsi4Ago && rsi14 >= 48) divPts = 18;
-  else divPts = 5;
-
-  let reclaimPts = 0;
-  let reclaimed = false;
-  if (preferredSide === "LONG") {
-    reclaimed = cmp > ema20 && (prev.close <= ema20 * 1.003 || recentLow < ema20);
-    if (reclaimed) reclaimPts = 25;
-    else if (cmp >= ema20 * 0.996) reclaimPts = 14;
-    else reclaimPts = 4;
-  } else {
-    reclaimed = cmp < ema20 && (prev.close >= ema20 * 0.997 || recentHigh > ema20);
-    if (reclaimed) reclaimPts = 25;
-    else if (cmp <= ema20 * 1.004) reclaimPts = 14;
-    else reclaimPts = 4;
-  }
-
-  let regimePts = 0;
-  const macroHealthy = preferredSide === "LONG"
-    ? (dailyPrice >= dailyEma100 * 0.97 || rsi14 <= 46)
-    : (dailyPrice <= dailyEma50 * 1.01);
-  if (macroHealthy) regimePts = 20;
-  else regimePts = 6;
-
-  const strongBody = preferredSide === "LONG"
-    ? (last.close > last.open && last.close > prev.close)
-    : (last.close < last.open && last.close < prev.close);
-  let triggerPts = (strongBody ? 12 : 0) + (volRatio >= 1.1 ? 8 : (volRatio >= 0.85 ? 5 : 2));
-
-  let baseScore = Math.min(100, divPts + reclaimPts + regimePts + triggerPts);
-  if (!hasDiv || !reclaimed || !macroHealthy) {
-    baseScore = Math.min(62, baseScore);
-  }
-
-  const atrMult = 2.2;
-  const rrMult = 1.50;
-  const beTriggerR = 0.85;
-
-  let stopLoss, targetPrice, perfectEntry75, perfectStop75, perfectTarget75, perfectEntryNote;
-  if (preferredSide === "LONG") {
-    stopLoss = Math.min(cmp - (atrMult * atr14), recentLow - (0.35 * atr14));
-    const risk = Math.max(cmp * 0.004, cmp - stopLoss);
-    targetPrice = cmp + (rrMult * risk);
-
-    perfectEntry75 = baseScore > 75 ? cmp : Number((ema20 * 1.001).toFixed(4));
-    perfectStop75 = Math.min(perfectEntry75 - (atrMult * atr14), recentLow - (0.35 * atr14));
-    const pRisk = Math.max(perfectEntry75 * 0.004, perfectEntry75 - perfectStop75);
-    perfectTarget75 = perfectEntry75 + (rrMult * pRisk);
-    perfectEntryNote = `Close > 20-EMA (${ema20.toFixed(2)})`;
-  } else {
-    stopLoss = Math.max(cmp + (atrMult * atr14), recentHigh + (0.35 * atr14));
-    const risk = Math.max(cmp * 0.004, stopLoss - cmp);
-    targetPrice = cmp - (rrMult * risk);
-
-    perfectEntry75 = baseScore > 75 ? cmp : Number((ema20 * 0.999).toFixed(4));
-    perfectStop75 = Math.max(perfectEntry75 + (atrMult * atr14), recentHigh + (0.35 * atr14));
-    const pRisk = Math.max(perfectEntry75 * 0.004, perfectStop75 - perfectEntry75);
-    perfectTarget75 = perfectEntry75 - (rrMult * pRisk);
-    perfectEntryNote = `Close < 20-EMA (${ema20.toFixed(2)})`;
-  }
-
-  return {
-    strategyId: "RSI_DIV_RECLAIM",
-    strategyName: "RSI Divergence + 20-EMA Reclaim (1.50R)",
-    preferredSide,
-    baseScore,
-    rrMult,
-    atrMult,
-    beTriggerR,
-    cmp,
-    stopLoss,
-    targetPrice,
-    perfectEntry75,
-    perfectStop75,
-    perfectTarget75,
-    perfectEntryNote,
-    rsi14,
-    volRatio,
-    emaSeries: ema20Series,
-    checks: [
-      { label: preferredSide === "LONG" ? "Bullish RSI Divergence" : "Bearish RSI Divergence", pts: `${divPts}/35`, pass: hasDiv },
-      { label: "20-EMA Reclaim Close", pts: `${reclaimPts}/25`, pass: reclaimed },
-      { label: `Macro Regime (${preferredSide})`, pts: `${regimePts}/20`, pass: macroHealthy },
-      { label: `Candle + Vol (${volRatio.toFixed(2)}×)`, pts: `${triggerPts}/20`, pass: triggerPts >= 15 }
-    ],
-    activeSummary: `RSI Divergence ${preferredSide} reclaim (${baseScore}%): Momentum diverged at swing extreme and reclaimed 20-EMA (${ema20.toFixed(2)}) with ${volRatio.toFixed(2)}× volume toward 1.50R.`,
-    waitSummary: `Waiting for clear price-vs-RSI divergence followed by a decisive 20-EMA reclaim close.`
-  };
-}
-
-// ============================================================================
-// MASTER DISPATCHER CALLED BY LIVE SCANNER & HISTORICAL BACKTESTER
-// ============================================================================
-function evaluateSelectedStrategy(strategyId, triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
-  if (strategyId === "RSI_DIV_RECLAIM") {
-    return evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice);
-  }
-  return evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, triggerTf);
 }
