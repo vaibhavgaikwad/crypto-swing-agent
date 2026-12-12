@@ -4,10 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AlphaPulse Pro — Timeframe-Calibrated ADX(≥22)+VWAP / BB Snap (2:1 R:R)</title>
-  <link rel="stylesheet" href="crypto.css?v=6" />
+  <link rel="stylesheet" href="crypto.css?v=8" />
 </head>
 <body>
-  <!-- Live Toast Notification Banner for >75% Confidence Setups -->
   <div id="alertToastContainer" style="position:fixed; top:16px; right:16px; z-index:9999; display:flex; flex-direction:column; gap:10px; max-width:360px; width:calc(100% - 32px);"></div>
 
   <div class="container">
@@ -15,7 +14,7 @@
       <div class="header-title-wrap">
         <h1>AlphaPulse Pro <span class="badge">ADX(≥22)+VWAP / BB Snap • Timeframe 2:1 R:R</span></h1>
         <p class="subtitle">
-          30m Intraday (≥1.8% Target) • 1H Scalp-Swing (≥3.6% Target) • 4H Swing (≥8.0% Target) • >75% Alerts
+          30m Intraday (≥1.8% Target) • 1H Scalp-Swing (≥3.6% Target) • 4H Swing (≥8.0% Target) • Up to 5-Year / 1,00,000 Candle Backtest
         </p>
       </div>
       <div class="header-actions">
@@ -110,12 +109,12 @@
 
     <div id="resultsGrid" class="grid"></div>
 
-    <!-- STRATEGY HISTORICAL BACKTESTER (ONLY STOP-LOSS & TARGET) -->
+    <!-- STRATEGY HISTORICAL BACKTESTER -->
     <section class="panel-section">
       <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Stop-Loss & Target Only (Timeframe 2:1 R:R)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Uses the exact same calibrated 2:1 Stop-Loss and Target rules as the Live Scanner (30m ≥1.8%, 1H ≥3.6%, 4H ≥8.0%).</p>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Stop-Loss & Target Only (Up to 5 Years / 1,00,000 Bars)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Paginates backward in 1,000-bar chunks to test up to 5 years or 1,00,000 candles with pure Stop-Loss & Target rules.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -142,10 +141,13 @@
           </select>
         </div>
         <div class="control-group">
-          <label>Historical Candles</label>
+          <label>Lookback Window</label>
           <select id="btBarsSelect">
-            <option value="500">Last 500 Candles</option>
-            <option value="1000" selected>Last 1,000 Candles (Max)</option>
+            <option value="1000">1,000 Candles</option>
+            <option value="5000">5,000 Candles</option>
+            <option value="15000" selected>~5 Years (15,000 Bars)</option>
+            <option value="44000">~5 Years Hourly (44,000 Bars)</option>
+            <option value="100000">1,00,000 Candles (1 Lakh Max)</option>
           </select>
         </div>
         <div class="control-group">
@@ -167,7 +169,7 @@
       </div>
 
       <div id="btStatusText" style="font-size: 0.82rem; color: var(--muted); margin-bottom: 12px;">
-        Click <strong>▶ Run Historical Backtest</strong> to check pure Target vs. Stop-Loss performance.
+        Click <strong>▶ Run Historical Backtest</strong> to test across a 5-year lookback or up to 1,00,000 candles.
       </div>
 
       <div id="btStatsRow" class="stats-row"></div>
@@ -234,7 +236,7 @@
     </section>
   </div>
 
-  <script src="strategies.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="strategies.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
