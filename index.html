@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — ADX(≥22)+VWAP / BB Snap (2:1 R:R • Min 5% Profit)</title>
-  <link rel="stylesheet" href="crypto.css?v=4" />
+  <title>AlphaPulse Pro — ADX(≥22)+VWAP / BB Snap (2:1 R:R • Min 8% Profit)</title>
+  <link rel="stylesheet" href="crypto.css?v=5" />
 </head>
 <body>
   <!-- Live Toast Notification Banner for >75% Confidence Setups -->
@@ -13,9 +13,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">ADX(≥22)+VWAP / BB Snap • 2:1 R:R (Min 5% Profit)</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">ADX(≥22)+VWAP / BB Snap • Min 8% Profit</span></h1>
         <p class="subtitle">
-          Single Focused Strategy • Min +5.0% Profit Target • Strict 2:1 Profit-to-Loss Ratio • >75% Alerts
+          Single Focused Strategy • Pure Stop-Loss & Target Backtesting • >75% Alerts
         </p>
       </div>
       <div class="header-actions">
@@ -110,12 +110,12 @@
 
     <div id="resultsGrid" class="grid"></div>
 
-    <!-- STRATEGY HISTORICAL BACKTESTER -->
+    <!-- STRATEGY HISTORICAL BACKTESTER (ONLY STOP-LOSS & TARGET) -->
     <section class="panel-section">
       <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — ADX(≥22)+VWAP / BB Snap (2:1 R:R • Min 5% Profit)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Tests the exact 2:1 profit-to-loss rules with a minimum 5.0% target across 1,000 real perpetual candles.</p>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Stop-Loss & Target Only (Min 8% Profit)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Evaluates pure Stop-Loss vs. Target outcomes across historical candles without breakeven exits.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -157,13 +157,6 @@
           </select>
         </div>
         <div class="control-group">
-          <label>Breakeven Trail</label>
-          <select id="btBreakevenSelect">
-            <option value="ON" selected>Auto-Lock BE at +1.0R (+2.5%)</option>
-            <option value="OFF">Off (Fixed 2:1 SL/TP)</option>
-          </select>
-        </div>
-        <div class="control-group">
           <label>Trading Fee (Round-Trip)</label>
           <select id="btFeeSelect">
             <option value="0.001" selected>0.10% (Standard)</option>
@@ -174,7 +167,7 @@
       </div>
 
       <div id="btStatusText" style="font-size: 0.82rem; color: var(--muted); margin-bottom: 12px;">
-        Click <strong>▶ Run Historical Backtest</strong> to verify 2:1 R:R (Min 5% profit) performance.
+        Click <strong>▶ Run Historical Backtest</strong> to check pure Target vs. Stop-Loss performance.
       </div>
 
       <div id="btStatsRow" class="stats-row"></div>
@@ -241,7 +234,7 @@
     </section>
   </div>
 
-  <script src="strategies.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="strategies.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
