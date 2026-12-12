@@ -1,9 +1,10 @@
 // ============================================================================
-// app.js — Multi-Exchange Live Feed, Page-Load Market Regime Picker & Backtester
+// app.js — Multi-Exchange Live Feed, >75% Score Alerts, Perfect Entry & Backtester
 // ============================================================================
 
 const STORAGE_KEY = "alphapulse_pro_crypto_history_v2";
 const REFRESH_PREF_KEY = "alphapulse_refresh_interval_v2";
+const ALERTS_PREF_KEY = "alphapulse_score_alerts_enabled_v1";
 const AI_KEY_PREF = "alphapulse_gemini_api_key_v1";
 const AI_MODE_PREF = "alphapulse_gemini_mode_v1";
 const MAX_HISTORY_ITEMS = 20;
@@ -15,8 +16,10 @@ let currentSetups = [];
 let lastBacktestData = null;
 const candleCache = {};
 const aiVerdictCache = {};
+const notifiedAlertCooldown = {}; // Prevents duplicate alert spam for 15 mins per symbol+tf+side
 const selectedIds = new Set();
 
+let alertsEnabled = true;
 let isScanning = false;
 let aiQuotaExhausted = false;
 let countdownSec = 0;
@@ -51,10 +54,125 @@ const PAIRS_CONFIG = {
   ]
 };
 
-// --- Preferences & Strategy Filter Sync ---
+// --- Notification & Audio Alert Engine (Triggers when Confidence Score > 75%) ---
+function playAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    [660, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.14, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.36);
+    });
+  } catch {}
+}
+
+function showVisualAlertToast(setup) {
+  const container = document.getElementById("alertToastContainer");
+  if (!container) return;
+
+  const isLong = setup.preferredSide === "LONG";
+  const accentColor = isLong ? "#10b981" : "#ef4444";
+  const toast = document.createElement("div");
+  toast.style.cssText = `
+    background: #131a2a;
+    border: 1.5px solid ${accentColor};
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: #f1f5f9;
+    font-size: 0.84rem;
+    animation: fadeIn 0.25s ease;
+  `;
+  toast.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+      <strong style="color:${accentColor}; font-size:0.9rem;">🔔 ${setup.ticker} (${setup.interval.toUpperCase()}) • ${setup.score}%</strong>
+      <button onclick="this.parentElement.parentElement.remove()" style="background:transparent; color:#94a3b8; border:none; min-height:auto; padding:0 4px; font-size:1rem;">✕</button>
+    </div>
+    <div style="margin-bottom:4px;">
+      <strong>${isLong ? "▲ GO LONG" : "▼ GO SHORT"}</strong> • Entry: <strong style="color:#38bdf8;">${formatMoney(setup.cmp)}</strong>
+    </div>
+    <div style="color:#94a3b8; font-size:0.78rem;">
+      SL: <span style="color:#ef4444;">${formatMoney(setup.stopLoss)}</span> | Target: <span style="color:#10b981;">${formatMoney(setup.targetPrice)}</span>
+    </div>
+  `;
+  container.prepend(toast);
+  setTimeout(() => {
+    if (toast.parentElement) toast.remove();
+  }, 12000);
+}
+
+function triggerHighConfidenceNotification(setup) {
+  if (!alertsEnabled || setup.score <= 75) return;
+
+  const alertKey = `${setup.strategyId}_${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
+  const lastSent = notifiedAlertCooldown[alertKey] || 0;
+  if (Date.now() - lastSent < 900000) return; // 15-minute cooldown per pair/TF
+  notifiedAlertCooldown[alertKey] = Date.now();
+
+  playAlertChime();
+  showVisualAlertToast(setup);
+
+  if ("Notification" in window && Notification.permission === "granted") {
+    const dir = setup.preferredSide === "LONG" ? "▲ LONG" : "▼ SHORT";
+    new Notification(`AlphaPulse Alert: ${setup.ticker} (${setup.score}%)`, {
+      body: `${dir} on ${setup.interval.toUpperCase()} | Entry: ${formatMoney(setup.cmp)} | SL: ${formatMoney(setup.stopLoss)} | Target: ${formatMoney(setup.targetPrice)}`
+    });
+  }
+}
+
+async function toggleScoreAlerts() {
+  alertsEnabled = !alertsEnabled;
+  localStorage.setItem(ALERTS_PREF_KEY, alertsEnabled ? "1" : "0");
+  updateAlertButtonUI();
+
+  if (alertsEnabled) {
+    if ("Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+    playAlertChime();
+  }
+}
+
+function updateAlertButtonUI() {
+  const btn = document.getElementById("alertToggleBtn");
+  if (!btn) return;
+  if (alertsEnabled) {
+    btn.className = "ai-btn";
+    btn.textContent = "🔔 Alerts (>75%): ON";
+  } else {
+    btn.className = "secondary";
+    btn.textContent = "🔕 Alerts (>75%): OFF";
+  }
+}
+
+function copyPriceToClipboard(val, btnEl) {
+  navigator.clipboard?.writeText(String(val));
+  if (btnEl) {
+    const orig = btnEl.textContent;
+    btnEl.textContent = "Copied!";
+    setTimeout(() => { btnEl.textContent = orig; }, 1200);
+  }
+}
+
+// --- Preferences ---
 function loadPrefs() {
   const savedRefresh = localStorage.getItem(REFRESH_PREF_KEY);
   document.getElementById("refreshIntervalSelect").value = savedRefresh !== null ? savedRefresh : "0";
+
+  const savedAlerts = localStorage.getItem(ALERTS_PREF_KEY);
+  alertsEnabled = savedAlerts === null ? true : savedAlerts === "1";
+  updateAlertButtonUI();
 
   const savedKey = localStorage.getItem(AI_KEY_PREF) || "";
   document.getElementById("geminiKeyInput").value = savedKey;
@@ -85,18 +203,6 @@ async function autoSelectBestStrategyOnPageRefresh() {
     document.getElementById("btStrategySelect").value = "CURRENT_HYBRID";
     regimeBadge.textContent = "Market: Hybrid Default";
   }
-}
-
-function onStrategyFilterChange() {
-  const stratId = document.getElementById("strategySelect").value;
-  document.getElementById("btStrategySelect").value = stratId;
-  runHighProbScreener();
-}
-
-function syncTopStrategyFromBacktest() {
-  const stratId = document.getElementById("btStrategySelect").value;
-  document.getElementById("strategySelect").value = stratId;
-  runHighProbScreener();
 }
 
 function saveAiPrefs() {
@@ -208,7 +314,7 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   const intervalMsMap = { "30m": 1800000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
   const barMs = intervalMsMap[interval] || 3600000;
 
-  // 1. Bybit V5 Public Spot API (Fast, unblocked in India, full CORS)
+  // 1. Bybit V5 Public Spot API
   try {
     const bybitIntervalMap = { "30m": "30", "1h": "60", "4h": "240", "1d": "D" };
     const bInt = bybitIntervalMap[interval] || "60";
@@ -297,7 +403,7 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   throw new Error(`All public market feeds unreachable for ${symbol} ${interval}`);
 }
 
-// --- Historical Backtesting Engine (Supports Partial Profit Split + Trailing Runners) ---
+// --- Historical Backtesting Engine ---
 async function runStrategyBacktest() {
   const btn = document.getElementById("runBacktestBtn");
   const statusEl = document.getElementById("btStatusText");
@@ -339,69 +445,38 @@ async function runStrategyBacktest() {
 
         if (activeTrade.side === "LONG") {
           if (bar.low <= activeTrade.currentStop) {
-            exitReason = activeTrade.partialBooked ? "PARTIAL_RUNNER_BE" : (activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT");
+            exitReason = activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT";
             exitPrice = activeTrade.currentStop;
-          } else {
-            // Check 50% partial take-profit at 1.0R if strategy uses partial runners
-            if (activeTrade.partialTakeProfitR && !activeTrade.partialBooked) {
-              const tp1 = activeTrade.entryPrice + (activeTrade.partialTakeProfitR * activeTrade.initialRisk);
-              if (bar.high >= tp1) {
-                activeTrade.partialBooked = true;
-                activeTrade.tp1Price = tp1;
-                activeTrade.currentStop = activeTrade.entryPrice * (1 + roundTripFee + 0.0005);
-                activeTrade.beLocked = true;
-              }
-            }
-            if (bar.high >= activeTrade.targetPrice) {
-              exitReason = "TARGET_HIT";
-              exitPrice = activeTrade.targetPrice;
-            } else if (useBreakeven && !activeTrade.beLocked) {
-              const beTrigger = activeTrade.entryPrice + (activeTrade.beTriggerR * activeTrade.initialRisk);
-              if (bar.high >= beTrigger) {
-                activeTrade.currentStop = activeTrade.entryPrice * (1 + roundTripFee + 0.0005);
-                activeTrade.beLocked = true;
-              }
+          } else if (bar.high >= activeTrade.targetPrice) {
+            exitReason = "TARGET_HIT";
+            exitPrice = activeTrade.targetPrice;
+          } else if (useBreakeven && !activeTrade.beLocked) {
+            const beTrigger = activeTrade.entryPrice + (activeTrade.beTriggerR * activeTrade.initialRisk);
+            if (bar.high >= beTrigger) {
+              activeTrade.currentStop = activeTrade.entryPrice * (1 + roundTripFee + 0.0005);
+              activeTrade.beLocked = true;
             }
           }
         } else {
           if (bar.high >= activeTrade.currentStop) {
-            exitReason = activeTrade.partialBooked ? "PARTIAL_RUNNER_BE" : (activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT");
+            exitReason = activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT";
             exitPrice = activeTrade.currentStop;
-          } else {
-            if (activeTrade.partialTakeProfitR && !activeTrade.partialBooked) {
-              const tp1 = activeTrade.entryPrice - (activeTrade.partialTakeProfitR * activeTrade.initialRisk);
-              if (bar.low <= tp1) {
-                activeTrade.partialBooked = true;
-                activeTrade.tp1Price = tp1;
-                activeTrade.currentStop = activeTrade.entryPrice * (1 - roundTripFee - 0.0005);
-                activeTrade.beLocked = true;
-              }
-            }
-            if (bar.low <= activeTrade.targetPrice) {
-              exitReason = "TARGET_HIT";
-              exitPrice = activeTrade.targetPrice;
-            } else if (useBreakeven && !activeTrade.beLocked) {
-              const beTrigger = activeTrade.entryPrice - (activeTrade.beTriggerR * activeTrade.initialRisk);
-              if (bar.low <= beTrigger) {
-                activeTrade.currentStop = activeTrade.entryPrice * (1 - roundTripFee - 0.0005);
-                activeTrade.beLocked = true;
-              }
+          } else if (bar.low <= activeTrade.targetPrice) {
+            exitReason = "TARGET_HIT";
+            exitPrice = activeTrade.targetPrice;
+          } else if (useBreakeven && !activeTrade.beLocked) {
+            const beTrigger = activeTrade.entryPrice - (activeTrade.beTriggerR * activeTrade.initialRisk);
+            if (bar.low <= beTrigger) {
+              activeTrade.currentStop = activeTrade.entryPrice * (1 - roundTripFee - 0.0005);
+              activeTrade.beLocked = true;
             }
           }
         }
 
         if (exitReason) {
-          const calcSideRet = (px) => activeTrade.side === "LONG"
-            ? (px - activeTrade.entryPrice) / activeTrade.entryPrice
-            : (activeTrade.entryPrice - px) / activeTrade.entryPrice;
-
-          let rawReturnPct;
-          if (activeTrade.partialBooked) {
-            // 50% closed at TP1 (+1.0R) + 50% closed at final exitPrice
-            rawReturnPct = 0.5 * calcSideRet(activeTrade.tp1Price) + 0.5 * calcSideRet(exitPrice);
-          } else {
-            rawReturnPct = calcSideRet(exitPrice);
-          }
+          const rawReturnPct = activeTrade.side === "LONG"
+            ? (exitPrice - activeTrade.entryPrice) / activeTrade.entryPrice
+            : (activeTrade.entryPrice - exitPrice) / activeTrade.entryPrice;
 
           const netReturnPct = rawReturnPct - roundTripFee;
           const dollarPnl = activeTrade.notional * netReturnPct;
@@ -453,9 +528,6 @@ async function runStrategyBacktest() {
           targetPrice: snap.targetPrice,
           initialRisk: riskPerUnit,
           beTriggerR: snap.beTriggerR,
-          partialTakeProfitR: snap.partialTakeProfitR || null,
-          partialBooked: false,
-          tp1Price: null,
           beLocked: false,
           notional
         };
@@ -515,7 +587,7 @@ function renderBacktestResults() {
   const tbody = document.getElementById("btTradesBody");
 
   const closedTrades = trades.filter(t => t.outcome !== "OPEN_END");
-  const wins = closedTrades.filter(t => t.outcome === "TARGET_HIT" || t.outcome === "PARTIAL_RUNNER_BE");
+  const wins = closedTrades.filter(t => t.outcome === "TARGET_HIT");
   const beExits = closedTrades.filter(t => t.outcome === "BREAKEVEN_EXIT");
   const losses = closedTrades.filter(t => t.outcome === "STOPLOSS_HIT");
 
@@ -532,7 +604,7 @@ function renderBacktestResults() {
   const totalReturnPct = (((finalEquity - startCapital) / startCapital) * 100).toFixed(2);
 
   const stratLabel = STRATEGY_CATALOG[strategyId]?.shortName || strategyId;
-  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> using <strong>${stratLabel}</strong> from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Profitable, ${beExits.length} Breakeven, ${losses.length} SL).`;
+  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> using <strong>${stratLabel}</strong> from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${beExits.length} Breakeven, ${losses.length} SL).`;
 
   statsRow.innerHTML = `
     <div class="stat-chip accuracy-chip"><span>Win / Non-Loss Rate:</span> <strong class="accuracy-value">${nonLossRate}</strong></div>
@@ -554,8 +626,7 @@ function renderBacktestResults() {
     const entryDate = new Date(t.entryTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     const exitDate = new Date(t.exitTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     let outcomeBadge = `<span class="status-pill status-open">STILL OPEN</span>`;
-    if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">FULL TARGET HIT</span>`;
-    else if (t.outcome === "PARTIAL_RUNNER_BE") outcomeBadge = `<span class="status-pill status-target">TP1 (50%) + BE</span>`;
+    if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">TARGET HIT</span>`;
     else if (t.outcome === "BREAKEVEN_EXIT") outcomeBadge = `<span class="status-pill status-be">BREAKEVEN</span>`;
     else if (t.outcome === "STOPLOSS_HIT") outcomeBadge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
 
@@ -590,7 +661,9 @@ function applyAiScoreAdjustment(setup) {
   const adjusted = Math.max(0, Math.min(100, setup.baseScore + aiDelta));
   setup.score = adjusted;
   setup.aiDelta = aiDelta;
-  setup.isActionable = adjusted >= minScore && setup.aiAnalysis?.verdict !== "VETO";
+  // Actionable strictly when score > 75% (or >= minScore if user lowers filter to 70/65)
+  const effectiveMin = minScore === 75 ? 76 : minScore;
+  setup.isActionable = adjusted >= effectiveMin && setup.aiAnalysis?.verdict !== "VETO";
   setup.side = setup.isActionable ? setup.preferredSide : "WAIT";
 }
 
@@ -685,13 +758,13 @@ async function manualTriggerAiForCard(idx) {
   setup.aiAnalysis = await runGeminiCatalystCheck(setup, true);
   setup.aiLoading = false;
   applyAiScoreAdjustment(setup);
+  if (setup.score > 75) triggerHighConfidenceNotification(setup);
   renderCards();
 }
 
 // --- Live Setup Evaluator ---
 function evaluateLiveCard(cfg, triggerCandles, dailyCandles) {
   const strategyId = document.getElementById("strategySelect").value;
-  const minScore = Number(document.getElementById("strictnessSelect").value) || 75;
   const snap = evaluateSelectedStrategy(strategyId, triggerCandles, dailyCandles, cfg.triggerTf);
   const closes = triggerCandles.map(c => c.close);
 
@@ -706,7 +779,7 @@ function evaluateLiveCard(cfg, triggerCandles, dailyCandles) {
     tfLabel: cfg.tfLabel,
     side: snap.preferredSide,
     preferredSide: snap.preferredSide,
-    isActionable: snap.baseScore >= minScore,
+    isActionable: false,
     baseScore: snap.baseScore,
     score: snap.baseScore,
     aiDelta: 0,
@@ -715,9 +788,13 @@ function evaluateLiveCard(cfg, triggerCandles, dailyCandles) {
     beTriggerR: snap.beTriggerR,
     checks: snap.checks,
     cmp: snap.cmp,
-    strategy: snap.strategyName,
     stopLoss: snap.stopLoss,
     targetPrice: snap.targetPrice,
+    perfectEntry75: snap.perfectEntry75,
+    perfectStop75: snap.perfectStop75,
+    perfectTarget75: snap.perfectTarget75,
+    perfectEntryNote: snap.perfectEntryNote,
+    strategy: snap.strategyName,
     rsi14: snap.rsi14,
     volRatio: snap.volRatio,
     rationale: "",
@@ -731,7 +808,7 @@ function evaluateLiveCard(cfg, triggerCandles, dailyCandles) {
 
   setup.rationale = setup.isActionable
     ? snap.activeSummary
-    : `Confidence ${setup.score}% (< ${minScore}% required): ${snap.waitSummary}`;
+    : `Confidence ${setup.score}% (needs > 75%): ${snap.waitSummary}`;
 
   return setup;
 }
@@ -783,28 +860,34 @@ function renderCards() {
 
   grid.innerHTML = visibleSetups.map(s => {
     const originalIdx = currentSetups.indexOf(s);
-    const riskPerUnit = Math.max(0.0001, Math.abs(s.cmp - s.stopLoss));
+    const activeEntry = s.score > 75 ? s.cmp : s.perfectEntry75;
+    const activeStop = s.score > 75 ? s.stopLoss : s.perfectStop75;
+    const activeTarget = s.score > 75 ? s.targetPrice : s.perfectTarget75;
+
+    const riskPerUnit = Math.max(0.0001, Math.abs(activeEntry - activeStop));
     const units = maxRiskUSDT / riskPerUnit;
-    const positionNotional = units * s.cmp;
-    const slPct = (((s.stopLoss - s.cmp) / s.cmp) * 100).toFixed(1);
-    const tgtPct = (((s.targetPrice - s.cmp) / s.cmp) * 100).toFixed(1);
+    const positionNotional = units * activeEntry;
+
+    const slPct = (((activeStop - activeEntry) / activeEntry) * 100).toFixed(1);
+    const tgtPct = (((activeTarget - activeEntry) / activeEntry) * 100).toFixed(1);
+    const distFromCmpPct = (((s.perfectEntry75 - s.cmp) / s.cmp) * 100).toFixed(2);
 
     const dirClass = s.side === "LONG" ? "dir-long" : (s.side === "SHORT" ? "dir-short" : "dir-wait");
     const isLongBias = s.preferredSide === "LONG";
 
-    const confTierClass = s.score >= 75 ? "conf-high" : (s.score >= 55 ? "conf-mid" : "conf-low");
-    const gradeBadgeClass = s.score >= 75 ? "grade-high" : (s.score >= 55 ? "grade-mid" : "grade-low");
-    const gradeLabel = s.score >= 85 ? "ULTRA SNIPER" : (s.score >= 75 ? "70%+ GRADE" : (s.score >= 55 ? "DEVELOPING" : "LOW / WAIT"));
+    const confTierClass = s.score > 75 ? "conf-high" : (s.score >= 55 ? "conf-mid" : "conf-low");
+    const gradeBadgeClass = s.score > 75 ? "grade-high" : (s.score >= 55 ? "grade-mid" : "grade-low");
+    const gradeLabel = s.score >= 85 ? "ULTRA SNIPER" : (s.score > 75 ? ">75% TRIGGERED" : (s.score >= 55 ? "DEVELOPING" : "LOW / WAIT"));
 
     const aiDeltaNote = s.aiDelta !== 0
       ? ` (Tech ${s.baseScore}% ${s.aiDelta > 0 ? "+" + s.aiDelta : s.aiDelta}% AI)`
       : ` (${s.strategyShort})`;
 
     const bannerText = s.isActionable
-      ? (isLongBias ? "▲ GO LONG (BUY SETUP)" : "▼ GO SHORT (SELL SETUP)")
+      ? (isLongBias ? "▲ GO LONG (SCORE > 75%)" : "▼ GO SHORT (SCORE > 75%)")
       : (isLongBias ? "⏸ WAIT — TREND BIAS: LONG" : "⏸ WAIT — TREND BIAS: SHORT");
 
-    const bannerSub = s.isActionable ? `BE Lock @ +${s.beTriggerR}R` : "Trigger Pending";
+    const bannerSub = s.isActionable ? `BE Lock @ +${s.beTriggerR}R` : `Limit @ ${formatMoney(s.perfectEntry75)}`;
 
     let aiHtml = "";
     if (s.aiLoading) {
@@ -835,7 +918,7 @@ function renderCards() {
             <div class="ticker">
               ${s.ticker}
               <span class="dir-pill ${dirClass}">${s.side}</span>
-              <span class="cmp-tag">${formatMoney(s.cmp)}</span>
+              <span class="cmp-tag">CMP: ${formatMoney(s.cmp)}</span>
             </div>
             <div class="sector">${s.name} • <strong>${s.tfLabel}</strong></div>
           </div>
@@ -859,6 +942,21 @@ function renderCards() {
           </div>
         </div>
 
+        <!-- EXACT PERFECT ENTRY @ 75%+ CALLOUT BOX -->
+        <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.38); border-radius: 8px; padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+          <div>
+            <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: #7dd3fc; font-weight: 700;">
+              ${s.score > 75 ? "✓ Perfect Entry Active (>75%)" : "🎯 Perfect Entry Level (At 75% Score)"}
+            </div>
+            <div style="font-size: 0.76rem; color: var(--muted);">${s.perfectEntryNote}</div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <strong style="font-size: 1.02rem; color: #38bdf8;">${formatMoney(s.perfectEntry75)}</strong>
+            <span class="pct-badge pct-neutral" style="margin-top:0;">${Number(distFromCmpPct) >= 0 ? "+" + distFromCmpPct : distFromCmpPct}%</span>
+            <button class="secondary small" onclick="copyPriceToClipboard(${s.perfectEntry75}, this)" title="Copy Exact Entry Price">Copy</button>
+          </div>
+        </div>
+
         <div class="bias-banner ${isLongBias ? "bias-long" : "bias-short"}">
           <span>${bannerText}</span>
           <span class="bias-sub">${bannerSub}</span>
@@ -875,22 +973,22 @@ function renderCards() {
           `).join("")}
         </div>
 
-        ${buildMiniChartSVG(s.recentCloses, s.recentEma, s.cmp, s.stopLoss, s.targetPrice)}
+        ${buildMiniChartSVG(s.recentCloses, s.recentEma, activeEntry, activeStop, activeTarget)}
 
         <div class="levels">
           <div class="level-box">
-            <span class="lbl">${s.isActionable ? (isLongBias ? "BUY ENTRY" : "SHORT ENTRY") : "WATCH LEVEL"}</span>
-            <strong class="entry">${formatMoney(s.cmp)}</strong>
-            <span class="pct-badge pct-neutral">0.0%</span>
+            <span class="lbl">${s.score > 75 ? (isLongBias ? "BUY ENTRY" : "SHORT ENTRY") : "ENTRY @ 75%"}</span>
+            <strong class="entry">${formatMoney(activeEntry)}</strong>
+            <span class="pct-badge pct-neutral">${s.score > 75 ? "LIVE" : (Number(distFromCmpPct) >= 0 ? "+" + distFromCmpPct : distFromCmpPct) + "%"}</span>
           </div>
           <div class="level-box">
             <span class="lbl">STOP (${s.atrMult}× ATR)</span>
-            <strong class="sl">${formatMoney(s.stopLoss)}</strong>
+            <strong class="sl">${formatMoney(activeStop)}</strong>
             <span class="pct-badge pct-sl">${slPct > 0 ? "+" + slPct : slPct}%</span>
           </div>
           <div class="level-box">
             <span class="lbl">TARGET (${s.rrMult}R)</span>
-            <strong class="target">${formatMoney(s.targetPrice)}</strong>
+            <strong class="target">${formatMoney(activeTarget)}</strong>
             <span class="pct-badge pct-target">${tgtPct > 0 ? "+" + tgtPct : tgtPct}%</span>
           </div>
         </div>
@@ -904,8 +1002,8 @@ function renderCards() {
         <p class="rationale">${s.rationale}</p>
 
         <div class="sizing">
-          <span>${s.isActionable ? `Risk ${formatMoney(maxRiskUSDT)} (<span class="pct-amber">${riskPct}%</span>):` : "Action:"}</span>
-          <strong>${s.isActionable ? `${isLongBias ? "Long" : "Short"} ${units.toFixed(4)} ${s.ticker.split("/")[0]} (~${formatMoney(positionNotional)})` : `Wait for ${s.preferredSide} Setup`}</strong>
+          <span>Risk ${formatMoney(maxRiskUSDT)} (<span class="pct-amber">${riskPct}%</span>):</span>
+          <strong>${isLongBias ? "Long" : "Short"} ${units.toFixed(4)} ${s.ticker.split("/")[0]} @ ${formatMoney(activeEntry)} (~${formatMoney(positionNotional)})</strong>
         </div>
       </div>
     `;
@@ -970,6 +1068,10 @@ function addSetupToHistory(setup) {
   );
   if (alreadyOpen) return;
 
+  const entryPx = setup.score > 75 ? setup.cmp : setup.perfectEntry75;
+  const stopPx = setup.score > 75 ? setup.stopLoss : setup.perfectStop75;
+  const targetPx = setup.score > 75 ? setup.targetPrice : setup.perfectTarget75;
+
   const record = {
     id: `${setup.symbol}_${setup.interval}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     timestamp: Date.now(),
@@ -982,9 +1084,9 @@ function addSetupToHistory(setup) {
     strategyShort: setup.strategyShort || "ADX+VWAP",
     side: sideToLog,
     score: setup.score,
-    entryPrice: Number(setup.cmp),
-    stopLoss: Number(setup.stopLoss),
-    targetPrice: Number(setup.targetPrice),
+    entryPrice: Number(entryPx),
+    stopLoss: Number(stopPx),
+    targetPrice: Number(targetPx),
     latestPrice: Number(setup.cmp),
     status: "OPEN"
   };
@@ -1073,14 +1175,14 @@ function renderHistory() {
   `;
 
   if (!history.length) {
-    tbody.innerHTML = `<tr><td colspan="12" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring ≥ threshold are tracked here automatically.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring > 75% are tracked here automatically.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = history.map(item => {
     const isSelected = selectedIds.has(item.id);
-    const itemScore = item.score || 75;
-    const scorePillClass = itemScore >= 75 ? "table-score-high" : "table-score-mid";
+    const itemScore = item.score || 76;
+    const scorePillClass = itemScore > 75 ? "table-score-high" : "table-score-mid";
     let badge = `<span class="status-pill status-open">OPEN</span>`;
     if (item.status === "TARGET_HIT") badge = `<span class="status-pill status-target">TARGET HIT</span>`;
     else if (item.status === "STOPLOSS_HIT") badge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
@@ -1141,9 +1243,14 @@ async function runHighProbScreener() {
       ]);
       const setup = evaluateLiveCard(cfg, triggerCandles, dailyCandles);
 
-      if (hasApiKey && aiMode === "AUTO_HIGH" && setup.isActionable && !aiQuotaExhausted) {
+      if (hasApiKey && aiMode === "AUTO_HIGH" && setup.score > 75 && !aiQuotaExhausted) {
         setup.aiAnalysis = await runGeminiCatalystCheck(setup, false);
         applyAiScoreAdjustment(setup);
+      }
+
+      // Trigger browser, audio, and toast alert whenever Confidence Score > 75%
+      if (setup.score > 75) {
+        triggerHighConfidenceNotification(setup);
       }
 
       results.push(setup);
@@ -1170,7 +1277,7 @@ async function runHighProbScreener() {
   if (currentSetups.length > 0) {
     modeBadge.className = "pill live-ok";
     modeBadge.textContent = `Feed: ${activeFeedSource} (1 USD = ₹${usdToInrRate.toFixed(2)})`;
-    status.textContent = `Scan complete [${stratName}] • ${validCount} active setup(s) (${new Date().toLocaleTimeString()})`;
+    status.textContent = `Scan complete [${stratName}] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
   } else {
     modeBadge.className = "pill live-err";
     modeBadge.textContent = "Feed: Connection Error";
@@ -1189,23 +1296,22 @@ async function runHighProbScreener() {
 
 function exportCSV() {
   if (!currentSetups.length) return;
-  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "AI_Verdict", "Live_Price_USDT", "Stop_Loss_USDT", "Target_USDT"];
+  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USDT", "Perfect_Entry_75_USDT", "Stop_Loss_USDT", "Target_USDT"];
   const rows = currentSetups.map(s => [
     s.ticker, s.tfLabel, `"${s.strategy}"`, s.side, s.preferredSide, `${s.score}%`,
-    s.aiAnalysis?.verdict || "NONE",
-    s.cmp.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2)
+    s.cmp.toFixed(2), s.perfectEntry75.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2)
   ].join(","));
   const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `Crypto_4Strategy_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `Crypto_DualStrategy_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
   loadPrefs();
   renderHistory();
-  await autoSelectBestStrategyOnPageRefresh(); // Runs ONLY once when the page loads/refreshes
+  await autoSelectBestStrategyOnPageRefresh();
   runHighProbScreener();
   startAutoRefreshLoop();
 });
