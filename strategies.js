@@ -1,5 +1,5 @@
 // ============================================================================
-// strategies.js — Pure Quantitative Indicators, Market Regime Detector & 4 Strategies
+// strategies.js — Pure Quantitative Indicators, Market Regime Detector & 2 Strategies
 // ============================================================================
 
 const STRATEGY_CATALOG = {
@@ -8,20 +8,10 @@ const STRATEGY_CATALOG = {
     shortName: "ADX+VWAP / BB Snap",
     label: "1. ADX(≥22)+VWAP / BB Snap (Hybrid)"
   },
-  MACD_EMA_TREND: {
-    id: "MACD_EMA_TREND",
-    shortName: "MACD + 20/50 EMA",
-    label: "2. Trend Pullback: MACD + 20/50 EMA (1.60R)"
-  },
-  BB_RSI_REVERSION: {
-    id: "BB_RSI_REVERSION",
-    shortName: "BB(2.2) + RSI Extreme",
-    label: "3. Rubber-Band Snap: BB(2.2) + RSI Extreme (1.10R)"
-  },
   RSI_DIV_RECLAIM: {
     id: "RSI_DIV_RECLAIM",
     shortName: "RSI Divergence + 20-EMA",
-    label: "4. RSI Divergence + 20-EMA Reclaim (1.50R)"
+    label: "2. RSI Divergence + 20-EMA Reclaim (1.50R)"
   }
 };
 
@@ -53,20 +43,6 @@ function calcRollingVWAP(candles, period = 24) {
     volSum += (c.volume || 1);
   }
   return volSum > 0 ? pvSum / volSum : slice[slice.length - 1].close;
-}
-
-function calcMACD(prices, fast = 12, slow = 26, signal = 9) {
-  const emaFast = calcEMA(prices, fast);
-  const emaSlow = calcEMA(prices, slow);
-  const macdLine = emaFast.map((v, i) => v - emaSlow[i]);
-  const signalLine = calcEMA(macdLine, signal);
-  const hist = macdLine.map((v, i) => v - signalLine[i]);
-  return {
-    macd: macdLine[macdLine.length - 1],
-    signal: signalLine[signalLine.length - 1],
-    hist: hist[hist.length - 1],
-    prevHist: hist[Math.max(0, hist.length - 2)]
-  };
 }
 
 function calcADX(candles, period = 14) {
@@ -137,7 +113,7 @@ function calcATR(candles, period = 14) {
 }
 
 // ============================================================================
-// MARKET REGIME ANALYZER (Runs Once When Page Loads / Refreshes)
+// MARKET REGIME ANALYZER (Selects Between Strategy 1 & Strategy 2 on Refresh)
 // ============================================================================
 function recommendBestStrategyForMarket(btc4h, eth4h, btc1d, eth1d) {
   const ethCloses4h = eth4h.map(c => c.close);
@@ -149,38 +125,17 @@ function recommendBestStrategyForMarket(btc4h, eth4h, btc1d, eth1d) {
 
   const ethRsi4h = calcRSI(ethCloses4h, 14);
   const ethRsi1d = calcRSI(ethCloses1d, 14);
-  const ethEma20_1d = calcEMA(ethCloses1d, 20).slice(-1)[0];
-  const ethEma50_1d = calcEMA(ethCloses1d, 50).slice(-1)[0];
-  const ethPrice = ethCloses1d[ethCloses1d.length - 1];
 
-  // 1. Oversold / Overbought Extremes -> Rubber-Band Snap
-  if (ethRsi1d <= 35 || ethRsi4h <= 34 || ethRsi4h >= 68) {
-    return {
-      strategyId: "BB_RSI_REVERSION",
-      regimeLabel: `Oversold/Extreme Snap (1D RSI ${ethRsi1d.toFixed(0)} • 4H RSI ${ethRsi4h.toFixed(0)})`
-    };
-  }
-
-  // 2. Choppy / Turning Range -> RSI Divergence + 20-EMA Reclaim
   if (avgAdx < 24) {
     return {
       strategyId: "RSI_DIV_RECLAIM",
-      regimeLabel: `Range / Divergence Turn (ADX ${avgAdx.toFixed(0)} • 20-EMA Reclaim)`
+      regimeLabel: `Range / Turning (ADX ${avgAdx.toFixed(0)} • 20-EMA Reclaim)`
     };
   }
 
-  // 3. Strong Directional Trend -> MACD + 20/50 EMA Pullback
-  if (avgAdx >= 26 && ((ethPrice > ethEma20_1d && ethEma20_1d > ethEma50_1d) || (ethPrice < ethEma20_1d && ethEma20_1d < ethEma50_1d))) {
-    return {
-      strategyId: "MACD_EMA_TREND",
-      regimeLabel: `Strong Trend (ADX ${avgAdx.toFixed(0)} • EMA Aligned)`
-    };
-  }
-
-  // 4. Multi-Timeframe Hybrid Default
   return {
     strategyId: "CURRENT_HYBRID",
-    regimeLabel: `Mixed Regime (ADX ${avgAdx.toFixed(0)} • Hybrid Filter)`
+    regimeLabel: `Active Trend/Snap (ADX ${avgAdx.toFixed(0)} • 1D RSI ${ethRsi1d.toFixed(0)} / 4H RSI ${ethRsi4h.toFixed(0)})`
   };
 }
 
@@ -276,15 +231,36 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
     const rrMult = 1.35;
     const beTriggerR = 0.80;
 
+    // Exact "Perfect Entry @ 75%+" price calculation:
+    // On 30m, a 75%+ setup requires dipping into the 21-EMA / VWAP value zone and closing back above 9-EMA & VWAP
+    let perfectEntry75, perfectStop75, perfectTarget75, perfectEntryNote;
     let stopLoss, targetPrice;
+
     if (preferredSide === "LONG") {
+      const valueFloor = Math.max(ema50 * 0.997, Math.min(ema21, vwap24));
+      const reclaimLevel = Math.max(ema9, vwap24) * 1.0008;
+      // If score is already >75%, current price is valid; otherwise ideal dip/reclaim level is valueFloor -> reclaimLevel
+      perfectEntry75 = baseScore > 75 ? cmp : Number(valueFloor.toFixed(4));
       stopLoss = Math.min(cmp - (atrMult * atr14), Math.min(ema21, last.low) - (0.4 * atr14));
       const risk = Math.max(cmp * 0.003, cmp - stopLoss);
       targetPrice = cmp + (rrMult * risk);
+
+      perfectStop75 = Math.min(perfectEntry75 - (atrMult * atr14), ema50 - (0.4 * atr14));
+      const pRisk = Math.max(perfectEntry75 * 0.003, perfectEntry75 - perfectStop75);
+      perfectTarget75 = perfectEntry75 + (rrMult * pRisk);
+      perfectEntryNote = `Dip to ${valueFloor.toFixed(2)} & reclaim > ${reclaimLevel.toFixed(2)}`;
     } else {
+      const valueCeil = Math.min(ema50 * 1.003, Math.max(ema21, vwap24));
+      const reclaimLevel = Math.min(ema9, vwap24) * 0.9992;
+      perfectEntry75 = baseScore > 75 ? cmp : Number(valueCeil.toFixed(4));
       stopLoss = Math.max(cmp + (atrMult * atr14), Math.max(ema21, last.high) + (0.4 * atr14));
       const risk = Math.max(cmp * 0.003, stopLoss - cmp);
       targetPrice = cmp - (rrMult * risk);
+
+      perfectStop75 = Math.max(perfectEntry75 + (atrMult * atr14), ema50 + (0.4 * atr14));
+      const pRisk = Math.max(perfectEntry75 * 0.003, perfectStop75 - perfectEntry75);
+      perfectTarget75 = perfectEntry75 - (rrMult * pRisk);
+      perfectEntryNote = `Rally to ${valueCeil.toFixed(2)} & reject < ${reclaimLevel.toFixed(2)}`;
     }
 
     return {
@@ -295,10 +271,13 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
       rrMult,
       atrMult,
       beTriggerR,
-      partialTakeProfitR: null,
       cmp,
       stopLoss,
       targetPrice,
+      perfectEntry75,
+      perfectStop75,
+      perfectTarget75,
+      perfectEntryNote,
       rsi14,
       volRatio,
       emaSeries: ema21Series,
@@ -311,7 +290,7 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
       activeSummary: `Confirmed 30m ${preferredSide} reclaim (${baseScore}%): ADX(14) at ${adx14.toFixed(1)} confirms trend, price reclaimed VWAP (${vwap24.toFixed(2)}) & 9-EMA with ${volRatio.toFixed(2)}× volume.`,
       waitSummary: adx14 < 22
         ? `30m ADX(14) is ${adx14.toFixed(1)} (< 22 chop filter active) — skipping sideways noise.`
-        : `Waiting for pullback into 21-EMA/VWAP followed by a strong-body reclaim candle.`
+        : `Waiting for pullback into 21-EMA/VWAP (${perfectEntryNote}) to reach >75% confidence.`
     };
   }
 
@@ -397,15 +376,29 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
   const rrMult = is1H ? 1.45 : 1.15;
   const beTriggerR = 1.05;
 
-  let stopLoss, targetPrice;
+  // Exact "Perfect Entry @ 75%+" price calculation for 1H & 4H BB(2.15) Snap:
+  // Reaches >75% when price touches/pierces the outer Bollinger Band (2.15) with RSI <= 35 / >= 65
+  let stopLoss, targetPrice, perfectEntry75, perfectStop75, perfectTarget75, perfectEntryNote;
   if (preferredSide === "LONG") {
     stopLoss = Math.min(cmp - (atrMult * atr14), last.low - (0.4 * atr14));
     const risk = Math.max(cmp * 0.004, cmp - stopLoss);
     targetPrice = cmp + (rrMult * risk);
+
+    perfectEntry75 = baseScore > 75 ? cmp : Number(bb.lower.toFixed(4));
+    perfectStop75 = perfectEntry75 - (atrMult * atr14);
+    const pRisk = Math.max(perfectEntry75 * 0.004, perfectEntry75 - perfectStop75);
+    perfectTarget75 = perfectEntry75 + (rrMult * pRisk);
+    perfectEntryNote = `Lower BB(2.15) snap zone`;
   } else {
     stopLoss = Math.max(cmp + (atrMult * atr14), last.high + (0.4 * atr14));
     const risk = Math.max(cmp * 0.004, stopLoss - cmp);
     targetPrice = cmp - (rrMult * risk);
+
+    perfectEntry75 = baseScore > 75 ? cmp : Number(bb.upper.toFixed(4));
+    perfectStop75 = perfectEntry75 + (atrMult * atr14);
+    const pRisk = Math.max(perfectEntry75 * 0.004, perfectStop75 - perfectEntry75);
+    perfectTarget75 = perfectEntry75 - (rrMult * pRisk);
+    perfectEntryNote = `Upper BB(2.15) fade zone`;
   }
 
   return {
@@ -416,10 +409,13 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
     rrMult,
     atrMult,
     beTriggerR,
-    partialTakeProfitR: null,
     cmp,
     stopLoss,
     targetPrice,
+    perfectEntry75,
+    perfectStop75,
+    perfectTarget75,
+    perfectEntryNote,
     rsi14,
     volRatio,
     emaSeries: ema20Series,
@@ -435,218 +431,7 @@ function evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, trigg
 }
 
 // ============================================================================
-// STRATEGY 2: MACD Momentum Turn + 20/50 EMA Trend Pullback (1.60R)
-// ============================================================================
-function evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice) {
-  const dailyCloses = dailyCandlesSlice.map(c => c.close);
-  const dailyEma50 = calcEMA(dailyCloses, 50).slice(-1)[0];
-  const dailyPrice = dailyCloses[dailyCloses.length - 1];
-
-  const closes = triggerCandlesSlice.map(c => c.close);
-  const volumes = triggerCandlesSlice.map(c => c.volume);
-  const last = triggerCandlesSlice[triggerCandlesSlice.length - 1];
-  const prev = triggerCandlesSlice[triggerCandlesSlice.length - 2];
-  const cmp = last.close;
-
-  const ema20Series = calcEMA(closes, 20);
-  const ema20 = ema20Series[ema20Series.length - 1];
-  const ema50 = calcEMA(closes, Math.min(50, closes.length)).slice(-1)[0];
-  const macdObj = calcMACD(closes, 12, 26, 9);
-  const rsi14 = calcRSI(closes, 14);
-  const atr14 = calcATR(triggerCandlesSlice, 14);
-  const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
-  const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
-
-  const isBullTrend = ema20 > ema50;
-  const preferredSide = isBullTrend ? "LONG" : "SHORT";
-
-  let trendPts = 0;
-  const dailyAligned = preferredSide === "LONG" ? dailyPrice >= dailyEma50 : dailyPrice <= dailyEma50;
-  const priceAligned = preferredSide === "LONG" ? cmp > ema50 : cmp < ema50;
-  if (priceAligned && dailyAligned) trendPts = 30;
-  else if (priceAligned) trendPts = 22;
-  else trendPts = 6;
-
-  let zonePts = 0;
-  if (preferredSide === "LONG") {
-    const touched20 = last.low <= ema20 * 1.003 && cmp >= ema20 * 0.992;
-    if (touched20) zonePts = 25;
-    else if (Math.abs(cmp - ema20) / ema20 <= 0.012) zonePts = 16;
-    else zonePts = 5;
-  } else {
-    const touched20 = last.high >= ema20 * 0.997 && cmp <= ema20 * 1.008;
-    if (touched20) zonePts = 25;
-    else if (Math.abs(cmp - ema20) / ema20 <= 0.012) zonePts = 16;
-    else zonePts = 5;
-  }
-
-  let macdPts = 0;
-  let macdTurned = false;
-  if (preferredSide === "LONG") {
-    macdTurned = macdObj.hist > macdObj.prevHist && (macdObj.hist > 0 || macdObj.prevHist < 0);
-    if (macdTurned && macdObj.hist > 0) macdPts = 25;
-    else if (macdTurned) macdPts = 19;
-    else macdPts = 6;
-  } else {
-    macdTurned = macdObj.hist < macdObj.prevHist && (macdObj.hist < 0 || macdObj.prevHist > 0);
-    if (macdTurned && macdObj.hist < 0) macdPts = 25;
-    else if (macdTurned) macdPts = 19;
-    else macdPts = 6;
-  }
-
-  let triggerPts = 0;
-  const candleOk = preferredSide === "LONG" ? (last.close > last.open && last.close > prev.close) : (last.close < last.open && last.close < prev.close);
-  if (candleOk) triggerPts += 12;
-  if (volRatio >= 1.1) triggerPts += 8;
-  else if (volRatio >= 0.85) triggerPts += 4;
-
-  let baseScore = Math.min(100, trendPts + zonePts + macdPts + triggerPts);
-  if (!priceAligned || !candleOk) baseScore = Math.min(62, baseScore);
-
-  const atrMult = 2.0;
-  const rrMult = 1.60;
-  const beTriggerR = 1.0;
-
-  let stopLoss, targetPrice;
-  if (preferredSide === "LONG") {
-    stopLoss = Math.min(cmp - (atrMult * atr14), ema50 - (0.3 * atr14));
-    const risk = Math.max(cmp * 0.004, cmp - stopLoss);
-    targetPrice = cmp + (rrMult * risk);
-  } else {
-    stopLoss = Math.max(cmp + (atrMult * atr14), ema50 + (0.3 * atr14));
-    const risk = Math.max(cmp * 0.004, stopLoss - cmp);
-    targetPrice = cmp - (rrMult * risk);
-  }
-
-  return {
-    strategyId: "MACD_EMA_TREND",
-    strategyName: "MACD + 20/50 EMA Pullback (1.60R)",
-    preferredSide,
-    baseScore,
-    rrMult,
-    atrMult,
-    beTriggerR,
-    partialTakeProfitR: null,
-    cmp,
-    stopLoss,
-    targetPrice,
-    rsi14,
-    volRatio,
-    emaSeries: ema20Series,
-    checks: [
-      { label: `20/50 EMA + 1D (${preferredSide})`, pts: `${trendPts}/30`, pass: trendPts >= 22 },
-      { label: "20-EMA Pullback Touch", pts: `${zonePts}/25`, pass: zonePts >= 20 },
-      { label: `MACD Hist Turn (${macdObj.hist.toFixed(2)})`, pts: `${macdPts}/25`, pass: macdPts >= 19 },
-      { label: `Candle + Vol (${volRatio.toFixed(2)}×)`, pts: `${triggerPts}/20`, pass: triggerPts >= 15 }
-    ],
-    activeSummary: `MACD + 20-EMA ${preferredSide} continuation (${baseScore}%): Trend aligned above/below 50-EMA with fresh MACD momentum turn and ${volRatio.toFixed(2)}× volume.`,
-    waitSummary: `Waiting for pullback to 20-EMA followed by a positive/negative MACD histogram turn.`
-  };
-}
-
-// ============================================================================
-// STRATEGY 3: Pure Rubber-Band Snap — BB(20, 2.2) + RSI(14) Extreme (1.10R)
-// ============================================================================
-function evalStrategyBbRsiReversion(triggerCandlesSlice) {
-  const closes = triggerCandlesSlice.map(c => c.close);
-  const volumes = triggerCandlesSlice.map(c => c.volume);
-  const last = triggerCandlesSlice[triggerCandlesSlice.length - 1];
-  const prev = triggerCandlesSlice[triggerCandlesSlice.length - 2];
-  const cmp = last.close;
-
-  const ema20Series = calcEMA(closes, 20);
-  const bb = calcBollinger(closes, 20, 2.2);
-  const rsi14 = calcRSI(closes, 14);
-  const atr14 = calcATR(triggerCandlesSlice, 14);
-  const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
-  const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
-
-  const distToLower = (cmp - bb.lower) / (bb.middle - bb.lower || 1);
-  const distToUpper = (bb.upper - cmp) / (bb.upper - bb.middle || 1);
-  const preferredSide = distToLower <= distToUpper ? "LONG" : "SHORT";
-
-  let bandPts = 0;
-  if (preferredSide === "LONG") {
-    if (last.low < bb.lower && cmp >= bb.lower * 0.995) bandPts = 35;
-    else if (last.low <= bb.lower * 1.003) bandPts = 26;
-    else bandPts = Math.max(0, Math.round((1 - distToLower) * 14));
-  } else {
-    if (last.high > bb.upper && cmp <= bb.upper * 1.005) bandPts = 35;
-    else if (last.high >= bb.upper * 0.997) bandPts = 26;
-    else bandPts = Math.max(0, Math.round((1 - distToUpper) * 14));
-  }
-
-  let rsiPts = 0;
-  if (preferredSide === "LONG") {
-    if (rsi14 <= 28) rsiPts = 30;
-    else if (rsi14 <= 33) rsiPts = 25;
-    else if (rsi14 <= 38) rsiPts = 16;
-    else rsiPts = 4;
-  } else {
-    if (rsi14 >= 72) rsiPts = 30;
-    else if (rsi14 >= 67) rsiPts = 25;
-    else if (rsi14 >= 62) rsiPts = 16;
-    else rsiPts = 4;
-  }
-
-  const range = Math.max(0.0001, last.high - last.low);
-  const lowerWick = (Math.min(last.open, last.close) - last.low) / range;
-  const upperWick = (last.high - Math.max(last.open, last.close)) / range;
-  let wickPts = 0;
-  const wickConfirmed = preferredSide === "LONG"
-    ? (last.close > last.open || lowerWick >= 0.45) && cmp > prev.low
-    : (last.close < last.open || upperWick >= 0.45) && cmp < prev.high;
-  if (wickConfirmed) wickPts = 20;
-  else wickPts = 6;
-
-  const volPts = volRatio >= 1.25 ? 15 : (volRatio >= 0.95 ? 10 : 4);
-
-  let baseScore = Math.min(100, bandPts + rsiPts + wickPts + volPts);
-  if (!wickConfirmed) baseScore = Math.min(62, baseScore);
-
-  const atrMult = 2.3;
-  const rrMult = 1.10;
-  const beTriggerR = 0.75;
-
-  let stopLoss, targetPrice;
-  if (preferredSide === "LONG") {
-    stopLoss = Math.min(cmp - (atrMult * atr14), last.low - (0.5 * atr14));
-    const risk = Math.max(cmp * 0.004, cmp - stopLoss);
-    targetPrice = cmp + (rrMult * risk);
-  } else {
-    stopLoss = Math.max(cmp + (atrMult * atr14), last.high + (0.5 * atr14));
-    const risk = Math.max(cmp * 0.004, stopLoss - cmp);
-    targetPrice = cmp - (rrMult * risk);
-  }
-
-  return {
-    strategyId: "BB_RSI_REVERSION",
-    strategyName: "BB(2.2) + RSI Extreme Snap (1.10R)",
-    preferredSide,
-    baseScore,
-    rrMult,
-    atrMult,
-    beTriggerR,
-    partialTakeProfitR: null,
-    cmp,
-    stopLoss,
-    targetPrice,
-    rsi14,
-    volRatio,
-    emaSeries: ema20Series,
-    checks: [
-      { label: preferredSide === "LONG" ? "Lower BB(2.2) Pierce" : "Upper BB(2.2) Pierce", pts: `${bandPts}/35`, pass: bandPts >= 26 },
-      { label: `Extreme RSI: ${rsi14.toFixed(1)}`, pts: `${rsiPts}/30`, pass: rsiPts >= 25 },
-      { label: "Rejection Wick Snap", pts: `${wickPts}/20`, pass: wickPts >= 20 },
-      { label: `Climax Vol (${volRatio.toFixed(2)}×)`, pts: `${volPts}/15`, pass: volPts >= 10 }
-    ],
-    activeSummary: `Rubber-Band ${preferredSide} snap (${baseScore}%): Extreme BB(2.2) pierce with RSI at ${rsi14.toFixed(1)} and rejection wick targeting mid-band.`,
-    waitSummary: `Waiting for deep outer Bollinger(2.2) pierce with RSI ≤ 33 or ≥ 67.`
-  };
-}
-
-// ============================================================================
-// STRATEGY 4 (UPGRADED): RSI Divergence + 20-EMA Reclaim (1.50R + BE @ 0.85R)
+// STRATEGY 2: RSI Divergence + 20-EMA Reclaim (1.50R + BE @ 0.85R)
 // ============================================================================
 function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
   const dailyCloses = dailyCandlesSlice.map(c => c.close);
@@ -669,7 +454,6 @@ function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
   const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
   const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
 
-  // Compare recent 5-bar swing vs prior 12-bar swing for price vs RSI divergence
   const recentWindow = triggerCandlesSlice.slice(-6);
   const priorWindow = triggerCandlesSlice.slice(-18, -6);
   const recentLow = Math.min(...recentWindow.map(c => c.low));
@@ -682,7 +466,6 @@ function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
 
   const preferredSide = bullDivergence ? "LONG" : (bearDivergence ? "SHORT" : (cmp >= ema20 ? "LONG" : "SHORT"));
 
-  // Pillar 1: Price vs RSI(14) Divergence (0–35 pts)
   let divPts = 0;
   const hasDiv = preferredSide === "LONG" ? bullDivergence : bearDivergence;
   if (hasDiv) divPts = 35;
@@ -690,7 +473,6 @@ function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
   else if (preferredSide === "SHORT" && rsi14 < rsi4Ago && rsi14 >= 48) divPts = 18;
   else divPts = 5;
 
-  // Pillar 2: 20-EMA Reclaim Close (0–25 pts)
   let reclaimPts = 0;
   let reclaimed = false;
   if (preferredSide === "LONG") {
@@ -705,7 +487,6 @@ function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
     else reclaimPts = 4;
   }
 
-  // Pillar 3: Macro Regime Filter (0–20 pts)
   let regimePts = 0;
   const macroHealthy = preferredSide === "LONG"
     ? (dailyPrice >= dailyEma100 * 0.97 || rsi14 <= 46)
@@ -713,7 +494,6 @@ function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
   if (macroHealthy) regimePts = 20;
   else regimePts = 6;
 
-  // Pillar 4: Reversal Body + Volume Confirmation (0–20 pts)
   const strongBody = preferredSide === "LONG"
     ? (last.close > last.open && last.close > prev.close)
     : (last.close < last.open && last.close < prev.close);
@@ -728,15 +508,27 @@ function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
   const rrMult = 1.50;
   const beTriggerR = 0.85;
 
-  let stopLoss, targetPrice;
+  let stopLoss, targetPrice, perfectEntry75, perfectStop75, perfectTarget75, perfectEntryNote;
   if (preferredSide === "LONG") {
     stopLoss = Math.min(cmp - (atrMult * atr14), recentLow - (0.35 * atr14));
     const risk = Math.max(cmp * 0.004, cmp - stopLoss);
     targetPrice = cmp + (rrMult * risk);
+
+    perfectEntry75 = baseScore > 75 ? cmp : Number((ema20 * 1.001).toFixed(4));
+    perfectStop75 = Math.min(perfectEntry75 - (atrMult * atr14), recentLow - (0.35 * atr14));
+    const pRisk = Math.max(perfectEntry75 * 0.004, perfectEntry75 - perfectStop75);
+    perfectTarget75 = perfectEntry75 + (rrMult * pRisk);
+    perfectEntryNote = `Close > 20-EMA (${ema20.toFixed(2)})`;
   } else {
     stopLoss = Math.max(cmp + (atrMult * atr14), recentHigh + (0.35 * atr14));
     const risk = Math.max(cmp * 0.004, stopLoss - cmp);
     targetPrice = cmp - (rrMult * risk);
+
+    perfectEntry75 = baseScore > 75 ? cmp : Number((ema20 * 0.999).toFixed(4));
+    perfectStop75 = Math.max(perfectEntry75 + (atrMult * atr14), recentHigh + (0.35 * atr14));
+    const pRisk = Math.max(perfectEntry75 * 0.004, perfectStop75 - perfectEntry75);
+    perfectTarget75 = perfectEntry75 - (rrMult * pRisk);
+    perfectEntryNote = `Close < 20-EMA (${ema20.toFixed(2)})`;
   }
 
   return {
@@ -747,10 +539,13 @@ function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
     rrMult,
     atrMult,
     beTriggerR,
-    partialTakeProfitR: null,
     cmp,
     stopLoss,
     targetPrice,
+    perfectEntry75,
+    perfectStop75,
+    perfectTarget75,
+    perfectEntryNote,
     rsi14,
     volRatio,
     emaSeries: ema20Series,
@@ -769,17 +564,8 @@ function evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice) {
 // MASTER DISPATCHER CALLED BY LIVE SCANNER & HISTORICAL BACKTESTER
 // ============================================================================
 function evaluateSelectedStrategy(strategyId, triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
-  switch (strategyId) {
-    case "MACD_EMA_TREND":
-      return evalStrategyMacdEmaTrend(triggerCandlesSlice, dailyCandlesSlice);
-    case "BB_RSI_REVERSION":
-      return evalStrategyBbRsiReversion(triggerCandlesSlice);
-    case "RSI_DIV_RECLAIM":
-    case "SQUEEZE_RUNNER":
-    case "DONCHIAN_BREAKOUT":
-      return evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice);
-    case "CURRENT_HYBRID":
-    default:
-      return evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, triggerTf);
+  if (strategyId === "RSI_DIV_RECLAIM") {
+    return evalStrategyRsiDivReclaim(triggerCandlesSlice, dailyCandlesSlice);
   }
+  return evalStrategyCurrentHybrid(triggerCandlesSlice, dailyCandlesSlice, triggerTf);
 }
