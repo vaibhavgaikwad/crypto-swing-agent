@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — ADX(≥22)+VWAP / BB Snap (2:1 R:R • Min 8% Profit)</title>
-  <link rel="stylesheet" href="crypto.css?v=5" />
+  <title>AlphaPulse Pro — Timeframe-Calibrated ADX(≥22)+VWAP / BB Snap (2:1 R:R)</title>
+  <link rel="stylesheet" href="crypto.css?v=6" />
 </head>
 <body>
   <!-- Live Toast Notification Banner for >75% Confidence Setups -->
@@ -13,9 +13,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">ADX(≥22)+VWAP / BB Snap • Min 8% Profit</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">ADX(≥22)+VWAP / BB Snap • Timeframe 2:1 R:R</span></h1>
         <p class="subtitle">
-          Single Focused Strategy • Pure Stop-Loss & Target Backtesting • >75% Alerts
+          30m Intraday (≥1.8% Target) • 1H Scalp-Swing (≥3.6% Target) • 4H Swing (≥8.0% Target) • >75% Alerts
         </p>
       </div>
       <div class="header-actions">
@@ -101,7 +101,7 @@
     <div class="status-bar">
       <span id="statusText">Loading live market data...</span>
       <div class="status-pills">
-        <span id="regimeBadge" class="pill ai-ok">Strategy: ADX(≥22)+VWAP / BB Snap (2:1)</span>
+        <span id="regimeBadge" class="pill ai-ok">Calibrated 2:1 (30m ≥1.8% • 1H ≥3.6% • 4H ≥8%)</span>
         <span id="countdownBadge" class="timer-pill">Auto-refresh: Off</span>
         <span id="aiStatusBadge" class="pill ai-warn">AI: No Key (Technical Mode)</span>
         <span id="modeBadge" class="pill live-ok">Feed: Initializing...</span>
@@ -114,8 +114,8 @@
     <section class="panel-section">
       <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Stop-Loss & Target Only (Min 8% Profit)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Evaluates pure Stop-Loss vs. Target outcomes across historical candles without breakeven exits.</p>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Stop-Loss & Target Only (Timeframe 2:1 R:R)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Uses the exact same calibrated 2:1 Stop-Loss and Target rules as the Live Scanner (30m ≥1.8%, 1H ≥3.6%, 4H ≥8.0%).</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -136,9 +136,9 @@
         <div class="control-group">
           <label>Trigger Timeframe</label>
           <select id="btIntervalSelect">
-            <option value="30m" selected>30m Intraday</option>
-            <option value="1h">1H Scalp-Swing</option>
-            <option value="4h">4H Swing</option>
+            <option value="30m" selected>30m Intraday (Min 1.8% Target)</option>
+            <option value="1h">1H Scalp-Swing (Min 3.6% Target)</option>
+            <option value="4h">4H Swing (Min 8.0% Target)</option>
           </select>
         </div>
         <div class="control-group">
@@ -234,7 +234,7 @@
     </section>
   </div>
 
-  <script src="strategies.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="strategies.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
