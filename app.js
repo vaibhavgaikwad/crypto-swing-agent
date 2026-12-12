@@ -1,5 +1,5 @@
 // ============================================================================
-// app.js — Single-Strategy Live Scanner (ADX+VWAP / BB Snap • 2:1 • Min 5% Profit)
+// app.js — Single-Strategy Live Scanner & Pure Stop-Loss / Target Backtester
 // ============================================================================
 
 const STORAGE_KEY = "alphapulse_pro_crypto_history_v3";
@@ -28,30 +28,30 @@ let countdownTimerId = null;
 
 const PAIRS_CONFIG = {
   BTC_ETH_ALL: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing (2:1)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing (2:1)" },
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (2:1)" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing (Min 8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing (Min 8%)" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" }
   ],
   BTC_ETH_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" }
   ],
   MAJORS_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
-    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
-    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
-    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" }
   ],
   MAJORS_4H: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
-    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
-    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
-    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing (2:1)" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" }
   ]
 };
 
@@ -103,7 +103,7 @@ function showVisualAlertToast(setup) {
       <strong>${isLong ? "▲ GO LONG" : "▼ GO SHORT"}</strong> • Entry: <strong style="color:#38bdf8;">${formatMoney(setup.cmp)}</strong>
     </div>
     <div style="color:#94a3b8; font-size:0.78rem;">
-      SL: <span style="color:#ef4444;">${formatMoney(setup.stopLoss)}</span> | Target (≥5%): <span style="color:#10b981;">${formatMoney(setup.targetPrice)}</span>
+      SL: <span style="color:#ef4444;">${formatMoney(setup.stopLoss)}</span> | Target (≥8%): <span style="color:#10b981;">${formatMoney(setup.targetPrice)}</span>
     </div>
   `;
   container.prepend(toast);
@@ -125,7 +125,7 @@ function triggerHighConfidenceNotification(setup) {
 
   if ("Notification" in window && Notification.permission === "granted") {
     const dir = setup.preferredSide === "LONG" ? "▲ LONG" : "▼ SHORT";
-    new Notification(`${setup.ticker} (${setup.score}%) — 2:1 Setup`, {
+    new Notification(`${setup.ticker} (${setup.score}%) — Min 8% Target`, {
       body: `${dir} on ${setup.interval.toUpperCase()} | Entry: ${formatMoney(setup.cmp)} | SL: ${formatMoney(setup.stopLoss)} | Target: ${formatMoney(setup.targetPrice)}`
     });
   }
@@ -268,7 +268,7 @@ async function updateUsdInrRate() {
   } catch {}
 }
 
-// --- Live Perpetual Ticker Sync (Bybit Linear Perpetuals -> Delta India) ---
+// --- Live Perpetual Ticker Sync ---
 async function fetchPerpetualLivePrice(symbol) {
   if (liveTickerCache[symbol] && Date.now() - liveTickerCache[symbol].fetchedAt < 2500) {
     return liveTickerCache[symbol].price;
@@ -416,7 +416,7 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   throw new Error(`All public market feeds unreachable for ${symbol} ${interval}`);
 }
 
-// --- Historical Backtesting Engine (2:1 R:R • Min 5.0% Target) ---
+// --- Historical Backtesting Engine (ONLY Stop-Loss & Target — No Breakeven) ---
 async function runStrategyBacktest() {
   const btn = document.getElementById("runBacktestBtn");
   const statusEl = document.getElementById("btStatusText");
@@ -424,7 +424,6 @@ async function runStrategyBacktest() {
   const interval = document.getElementById("btIntervalSelect").value;
   const bars = Number(document.getElementById("btBarsSelect").value) || 1000;
   const minScore = Number(document.getElementById("btMinScoreSelect").value) || 75;
-  const useBreakeven = document.getElementById("btBreakevenSelect").value === "ON";
   const roundTripFee = Number(document.getElementById("btFeeSelect").value) || 0.001;
   const startCapital = parseFloat(document.getElementById("capitalInput").value) || 2500;
   const riskPct = (parseFloat(document.getElementById("riskInput").value) || 1.5) / 100;
@@ -456,32 +455,20 @@ async function runStrategyBacktest() {
         let exitPrice = null;
 
         if (activeTrade.side === "LONG") {
-          if (bar.low <= activeTrade.currentStop) {
-            exitReason = activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT";
-            exitPrice = activeTrade.currentStop;
+          if (bar.low <= activeTrade.stopLoss) {
+            exitReason = "STOPLOSS_HIT";
+            exitPrice = activeTrade.stopLoss;
           } else if (bar.high >= activeTrade.targetPrice) {
             exitReason = "TARGET_HIT";
             exitPrice = activeTrade.targetPrice;
-          } else if (useBreakeven && !activeTrade.beLocked) {
-            const beTrigger = activeTrade.entryPrice + (activeTrade.beTriggerR * activeTrade.initialRisk);
-            if (bar.high >= beTrigger) {
-              activeTrade.currentStop = activeTrade.entryPrice * (1 + roundTripFee + 0.0005);
-              activeTrade.beLocked = true;
-            }
           }
         } else {
-          if (bar.high >= activeTrade.currentStop) {
-            exitReason = activeTrade.beLocked ? "BREAKEVEN_EXIT" : "STOPLOSS_HIT";
-            exitPrice = activeTrade.currentStop;
+          if (bar.high >= activeTrade.stopLoss) {
+            exitReason = "STOPLOSS_HIT";
+            exitPrice = activeTrade.stopLoss;
           } else if (bar.low <= activeTrade.targetPrice) {
             exitReason = "TARGET_HIT";
             exitPrice = activeTrade.targetPrice;
-          } else if (useBreakeven && !activeTrade.beLocked) {
-            const beTrigger = activeTrade.entryPrice - (activeTrade.beTriggerR * activeTrade.initialRisk);
-            if (bar.low <= beTrigger) {
-              activeTrade.currentStop = activeTrade.entryPrice * (1 - roundTripFee - 0.0005);
-              activeTrade.beLocked = true;
-            }
           }
         }
 
@@ -528,7 +515,7 @@ async function runStrategyBacktest() {
         if (riskPerUnit <= 0) continue;
         const riskDollars = equity * riskPct;
         const units = riskDollars / riskPerUnit;
-        const notional = Math.min(equity * 2, units * snap.cmp);
+        const notional = Math.min(equity * 2.5, units * snap.cmp);
 
         activeTrade = {
           entryTime: bar.closeTime,
@@ -536,11 +523,7 @@ async function runStrategyBacktest() {
           score: snap.baseScore,
           entryPrice: snap.cmp,
           stopLoss: snap.stopLoss,
-          currentStop: snap.stopLoss,
           targetPrice: snap.targetPrice,
-          initialRisk: riskPerUnit,
-          beTriggerR: snap.beTriggerR,
-          beLocked: false,
           notional
         };
       }
@@ -599,13 +582,9 @@ function renderBacktestResults() {
 
   const closedTrades = trades.filter(t => t.outcome !== "OPEN_END");
   const wins = closedTrades.filter(t => t.outcome === "TARGET_HIT");
-  const beExits = closedTrades.filter(t => t.outcome === "BREAKEVEN_EXIT");
   const losses = closedTrades.filter(t => t.outcome === "STOPLOSS_HIT");
 
-  const nonLossRate = closedTrades.length > 0
-    ? (((wins.length + beExits.length) / closedTrades.length) * 100).toFixed(1) + "%"
-    : "—";
-  const strictWinRate = closedTrades.length > 0
+  const winRate = closedTrades.length > 0
     ? ((wins.length / closedTrades.length) * 100).toFixed(1) + "%"
     : "—";
 
@@ -614,14 +593,13 @@ function renderBacktestResults() {
   const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
   const totalReturnPct = (((finalEquity - startCapital) / startCapital) * 100).toFixed(2);
 
-  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [ADX+VWAP / BB Snap • 2:1 R:R • Min 5% Profit] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${beExits.length} Breakeven, ${losses.length} SL).`;
+  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [ADX+VWAP / BB Snap • Pure SL/Target] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${losses.length} Stop-Loss).`;
 
   statsRow.innerHTML = `
-    <div class="stat-chip accuracy-chip"><span>Win / Non-Loss Rate:</span> <strong class="accuracy-value">${nonLossRate}</strong></div>
-    <div class="stat-chip"><span>Target Hit Rate:</span> <strong style="color: var(--green);">${strictWinRate}</strong></div>
-    <div class="stat-chip"><span>Trades (TP/BE/SL):</span> <strong>${wins.length} / ${beExits.length} / ${losses.length}</strong></div>
+    <div class="stat-chip accuracy-chip"><span>Winning Trade %:</span> <strong class="accuracy-value">${winRate}</strong></div>
+    <div class="stat-chip"><span>Trades (Target / SL):</span> <strong>${wins.length} / ${losses.length}</strong></div>
     <div class="stat-chip"><span>Profit Factor:</span> <strong style="color: var(--accent);">${profitFactor}</strong></div>
-    <div class="stat-chip"><span>Net Return:</span> <strong style="color: ${Number(totalReturnPct) >= 0 ? "var(--green)" : "var(--red)"};">${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%</strong></div>
+    <div class="stat-chip"><span>Net Profit:</span> <strong style="color: ${Number(totalReturnPct) >= 0 ? "var(--green)" : "var(--red)"};">${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%</strong></div>
     <div class="stat-chip"><span>End Equity:</span> <strong>${formatMoney(finalEquity)}</strong></div>
   `;
 
@@ -636,8 +614,7 @@ function renderBacktestResults() {
     const entryDate = new Date(t.entryTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     const exitDate = new Date(t.exitTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     let outcomeBadge = `<span class="status-pill status-open">STILL OPEN</span>`;
-    if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">TARGET HIT (≥5%)</span>`;
-    else if (t.outcome === "BREAKEVEN_EXIT") outcomeBadge = `<span class="status-pill status-be">BREAKEVEN</span>`;
+    if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">TARGET HIT</span>`;
     else if (t.outcome === "STOPLOSS_HIT") outcomeBadge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
 
     return `
@@ -690,12 +667,12 @@ async function runGeminiCatalystCheck(setup, forceRefresh = false) {
     return cached;
   }
 
-  const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this 2:1 R:R technical setup:
+  const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this technical setup:
 Asset: ${setup.name} (${setup.ticker})
 Strategy: ${setup.strategy} (${setup.tfLabel})
 Proposed Direction: ${setup.preferredSide}
 Current Price: $${setup.cmp.toFixed(2)}
-Stop-Loss: $${setup.stopLoss.toFixed(2)} | Target (Min 5%): $${setup.targetPrice.toFixed(2)}
+Stop-Loss: $${setup.stopLoss.toFixed(2)} | Target (Min 8%): $${setup.targetPrice.toFixed(2)}
 Technical Confluence Score: ${setup.baseScore}% (RSI: ${setup.rsi14.toFixed(1)}, Volume Ratio: ${setup.volRatio.toFixed(2)}x)
 
 Reply in strict JSON with exactly two keys:
@@ -805,7 +782,6 @@ function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = nu
     aiDelta: 0,
     rrMult: snap.rrMult,
     atrMult: snap.atrMult,
-    beTriggerR: snap.beTriggerR,
     checks: snap.checks,
     cmp: exactLivePrice || snap.cmp,
     stopLoss: snap.stopLoss,
@@ -901,13 +877,13 @@ function renderCards() {
 
     const aiDeltaNote = s.aiDelta !== 0
       ? ` (Tech ${s.baseScore}% ${s.aiDelta > 0 ? "+" + s.aiDelta : s.aiDelta}% AI)`
-      : ` (2:1 R:R • Min 5% Target)`;
+      : ` (2:1 R:R • Min 8% Profit)`;
 
     const bannerText = s.isActionable
       ? (isLongBias ? "▲ GO LONG (SCORE > 75%)" : "▼ GO SHORT (SCORE > 75%)")
       : (isLongBias ? "⏸ WAIT — TREND BIAS: LONG" : "⏸ WAIT — TREND BIAS: SHORT");
 
-    const bannerSub = s.isActionable ? `BE Lock @ +1.0R (+2.5%)` : `Limit @ ${formatMoney(s.perfectEntry75)}`;
+    const bannerSub = s.isActionable ? `Fixed SL & Target` : `Limit @ ${formatMoney(s.perfectEntry75)}`;
 
     let aiHtml = "";
     if (s.aiLoading) {
@@ -1006,7 +982,7 @@ function renderCards() {
             <span class="pct-badge pct-sl">${Number(slPct) > 0 ? "+" + slPct : slPct}%</span>
           </div>
           <div class="level-box">
-            <span class="lbl">TARGET (2R ≥5%)</span>
+            <span class="lbl">TARGET (≥8.0%)</span>
             <strong class="target">${formatMoney(activeTarget)}</strong>
             <span class="pct-badge pct-target">${Number(tgtPct) > 0 ? "+" + tgtPct : tgtPct}%</span>
           </div>
@@ -1248,7 +1224,7 @@ async function runHighProbScreener() {
 
   btn.disabled = true;
   btn.textContent = "Scanning...";
-  status.textContent = "Scanning ADX(≥22)+VWAP / BB Snap setups (2:1 R:R • Min 5% Profit)...";
+  status.textContent = "Scanning ADX(≥24)+VWAP / BB(2.2) Snap setups (Min 8% Profit)...";
 
   await updateUsdInrRate();
 
@@ -1296,7 +1272,7 @@ async function runHighProbScreener() {
   if (currentSetups.length > 0) {
     modeBadge.className = "pill live-ok";
     modeBadge.textContent = `Feed: ${activeFeedSource} (1 USD = ₹${usdToInrRate.toFixed(2)})`;
-    status.textContent = `Scan complete [ADX+VWAP / BB Snap • 2:1 R:R] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
+    status.textContent = `Scan complete [ADX+VWAP / BB Snap • Min 8% Profit] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
   } else {
     modeBadge.className = "pill live-err";
     modeBadge.textContent = "Feed: Connection Error";
@@ -1315,7 +1291,7 @@ async function runHighProbScreener() {
 
 function exportCSV() {
   if (!currentSetups.length) return;
-  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_Min5Pct_USD"];
+  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_Min8Pct_USD"];
   const rows = currentSetups.map(s => [
     s.ticker, s.tfLabel, `"${s.strategy}"`, s.side, s.preferredSide, `${s.score}%`,
     s.cmp.toFixed(2), s.perfectEntry75.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2)
@@ -1323,7 +1299,7 @@ function exportCSV() {
   const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `ADX_VWAP_BBSnap_2to1_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `ADX_VWAP_BBSnap_Min8Pct_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
 
