@@ -1,11 +1,10 @@
 // ============================================================================
-// app.js — Multi-Strategy Live Scanner, Perpetual Feed, >75% Alerts & Backtester
+// app.js — Single-Strategy Live Scanner (ADX+VWAP / BB Snap • 2:1 • Min 5% Profit)
 // ============================================================================
 
-const STORAGE_KEY = "alphapulse_pro_crypto_history_v2";
+const STORAGE_KEY = "alphapulse_pro_crypto_history_v3";
 const REFRESH_PREF_KEY = "alphapulse_refresh_interval_v2";
 const ALERTS_PREF_KEY = "alphapulse_score_alerts_enabled_v1";
-const MULTI_STRAT_PREF_KEY = "alphapulse_live_strategies_v1";
 const AI_KEY_PREF = "alphapulse_gemini_api_key_v1";
 const AI_MODE_PREF = "alphapulse_gemini_mode_v1";
 const MAX_HISTORY_ITEMS = 20;
@@ -29,54 +28,32 @@ let countdownTimerId = null;
 
 const PAIRS_CONFIG = {
   BTC_ETH_ALL: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing" },
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing (2:1)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing (2:1)" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (2:1)" }
   ],
   BTC_ETH_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" }
   ],
   MAJORS_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday (2:1)" }
   ],
   MAJORS_4H: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing (2:1)" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing (2:1)" }
   ]
 };
-
-// --- Multi-Select Strategy Helpers ---
-function getSelectedLiveStrategies() {
-  const checked = [];
-  const chk1 = document.getElementById("chkStratHybrid");
-  const chk2 = document.getElementById("chkStratRsiDiv");
-  if (chk1 && chk1.checked) checked.push("CURRENT_HYBRID");
-  if (chk2 && chk2.checked) checked.push("RSI_DIV_RECLAIM");
-  return checked.length ? checked : ["CURRENT_HYBRID"];
-}
-
-function onLiveStrategyCheckboxChange(changedEl) {
-  const chk1 = document.getElementById("chkStratHybrid");
-  const chk2 = document.getElementById("chkStratRsiDiv");
-  if (chk1 && chk2 && !chk1.checked && !chk2.checked) {
-    changedEl.checked = true;
-    return;
-  }
-  const selected = getSelectedLiveStrategies();
-  localStorage.setItem(MULTI_STRAT_PREF_KEY, JSON.stringify(selected));
-  runHighProbScreener();
-}
 
 // --- Notification & Audio Alert Engine (Triggers when Confidence Score > 75%) ---
 function playAlertChime() {
@@ -122,14 +99,11 @@ function showVisualAlertToast(setup) {
       <strong style="color:${accentColor}; font-size:0.9rem;">🔔 ${setup.ticker} (${setup.interval.toUpperCase()}) • ${setup.score}%</strong>
       <button onclick="this.parentElement.parentElement.remove()" style="background:transparent; color:#94a3b8; border:none; min-height:auto; padding:0 4px; font-size:1rem;">✕</button>
     </div>
-    <div style="font-size:0.75rem; color:#c4b5fd; margin-bottom:4px; font-weight:600;">
-      Strategy: ${setup.strategyShort}
-    </div>
     <div style="margin-bottom:4px;">
       <strong>${isLong ? "▲ GO LONG" : "▼ GO SHORT"}</strong> • Entry: <strong style="color:#38bdf8;">${formatMoney(setup.cmp)}</strong>
     </div>
     <div style="color:#94a3b8; font-size:0.78rem;">
-      SL: <span style="color:#ef4444;">${formatMoney(setup.stopLoss)}</span> | Target: <span style="color:#10b981;">${formatMoney(setup.targetPrice)}</span>
+      SL: <span style="color:#ef4444;">${formatMoney(setup.stopLoss)}</span> | Target (≥5%): <span style="color:#10b981;">${formatMoney(setup.targetPrice)}</span>
     </div>
   `;
   container.prepend(toast);
@@ -141,7 +115,7 @@ function showVisualAlertToast(setup) {
 function triggerHighConfidenceNotification(setup) {
   if (!alertsEnabled || setup.score <= 75) return;
 
-  const alertKey = `${setup.strategyId}_${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
+  const alertKey = `${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
   const lastSent = notifiedAlertCooldown[alertKey] || 0;
   if (Date.now() - lastSent < 900000) return;
   notifiedAlertCooldown[alertKey] = Date.now();
@@ -151,7 +125,7 @@ function triggerHighConfidenceNotification(setup) {
 
   if ("Notification" in window && Notification.permission === "granted") {
     const dir = setup.preferredSide === "LONG" ? "▲ LONG" : "▼ SHORT";
-    new Notification(`[${setup.strategyShort}] ${setup.ticker} (${setup.score}%)`, {
+    new Notification(`${setup.ticker} (${setup.score}%) — 2:1 Setup`, {
       body: `${dir} on ${setup.interval.toUpperCase()} | Entry: ${formatMoney(setup.cmp)} | SL: ${formatMoney(setup.stopLoss)} | Target: ${formatMoney(setup.targetPrice)}`
     });
   }
@@ -196,17 +170,6 @@ function loadPrefs() {
   const savedRefresh = localStorage.getItem(REFRESH_PREF_KEY);
   document.getElementById("refreshIntervalSelect").value = savedRefresh !== null ? savedRefresh : "0";
 
-  try {
-    const savedStrats = JSON.parse(localStorage.getItem(MULTI_STRAT_PREF_KEY) || "null");
-    if (Array.isArray(savedStrats) && savedStrats.length > 0) {
-      document.getElementById("chkStratHybrid").checked = savedStrats.includes("CURRENT_HYBRID");
-      document.getElementById("chkStratRsiDiv").checked = savedStrats.includes("RSI_DIV_RECLAIM");
-    } else {
-      document.getElementById("chkStratHybrid").checked = true;
-      document.getElementById("chkStratRsiDiv").checked = true;
-    }
-  } catch {}
-
   const savedAlerts = localStorage.getItem(ALERTS_PREF_KEY);
   alertsEnabled = savedAlerts === null ? true : savedAlerts === "1";
   updateAlertButtonUI();
@@ -218,25 +181,6 @@ function loadPrefs() {
   document.getElementById("aiModeSelect").value = savedAiMode;
 
   updateAiStatusBadge();
-}
-
-async function autoSelectBestStrategyOnPageRefresh() {
-  const regimeBadge = document.getElementById("regimeBadge");
-  try {
-    const [btc4h, eth4h, btc1d, eth1d] = await Promise.all([
-      fetchBinanceCandles("BTCUSDT", "4h", 90),
-      fetchBinanceCandles("ETHUSDT", "4h", 90),
-      fetchBinanceCandles("BTCUSDT", "1d", 90),
-      fetchBinanceCandles("ETHUSDT", "1d", 90)
-    ]);
-
-    const rec = recommendBestStrategyForMarket(btc4h, eth4h, btc1d, eth1d);
-    document.getElementById("btStrategySelect").value = rec.strategyId;
-    regimeBadge.textContent = `Market: ${rec.regimeLabel}`;
-  } catch {
-    document.getElementById("btStrategySelect").value = "CURRENT_HYBRID";
-    regimeBadge.textContent = "Market: Both Strategies Active";
-  }
 }
 
 function saveAiPrefs() {
@@ -324,7 +268,7 @@ async function updateUsdInrRate() {
   } catch {}
 }
 
-// --- Live Perpetual Ticker Sync (Bybit Linear Perpetuals -> Delta India -> Binance) ---
+// --- Live Perpetual Ticker Sync (Bybit Linear Perpetuals -> Delta India) ---
 async function fetchPerpetualLivePrice(symbol) {
   if (liveTickerCache[symbol] && Date.now() - liveTickerCache[symbol].fetchedAt < 2500) {
     return liveTickerCache[symbol].price;
@@ -362,7 +306,7 @@ async function fetchPerpetualLivePrice(symbol) {
   return null;
 }
 
-// --- Multi-Exchange Public Candle Fetcher (Bybit Linear Perpetual -> Binance Vision -> CryptoCompare) ---
+// --- Multi-Exchange Public Candle Fetcher ---
 async function fetchWithTimeout(url, ms = 7000) {
   const ctrl = new AbortController();
   const id = setTimeout(() => ctrl.abort(), ms);
@@ -472,11 +416,10 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   throw new Error(`All public market feeds unreachable for ${symbol} ${interval}`);
 }
 
-// --- Historical Backtesting Engine ---
+// --- Historical Backtesting Engine (2:1 R:R • Min 5.0% Target) ---
 async function runStrategyBacktest() {
   const btn = document.getElementById("runBacktestBtn");
   const statusEl = document.getElementById("btStatusText");
-  const strategyId = document.getElementById("btStrategySelect").value;
   const symbol = document.getElementById("btSymbolSelect").value;
   const interval = document.getElementById("btIntervalSelect").value;
   const bars = Number(document.getElementById("btBarsSelect").value) || 1000;
@@ -579,7 +522,7 @@ async function runStrategyBacktest() {
       const validDailyWindow = dailyCandles.filter(d => d.closeTime <= bar.closeTime);
       if (validDailyWindow.length < 55) continue;
 
-      const snap = evaluateSelectedStrategy(strategyId, triggerWindow, validDailyWindow.slice(-110), interval);
+      const snap = evaluateCoreStrategy(triggerWindow, validDailyWindow.slice(-110), interval);
       if (snap.baseScore >= minScore) {
         const riskPerUnit = Math.abs(snap.cmp - snap.stopLoss);
         if (riskPerUnit <= 0) continue;
@@ -627,7 +570,6 @@ async function runStrategyBacktest() {
     const lastDate = new Date(closedTrigger[closedTrigger.length - 1].closeTime).toLocaleDateString("en-IN");
 
     lastBacktestData = {
-      strategyId,
       symbol,
       interval,
       firstDate,
@@ -649,7 +591,7 @@ async function runStrategyBacktest() {
 
 function renderBacktestResults() {
   if (!lastBacktestData) return;
-  const { strategyId, symbol, interval, firstDate, lastDate, startCapital, finalEquity, trades } = lastBacktestData;
+  const { symbol, interval, firstDate, lastDate, startCapital, finalEquity, trades } = lastBacktestData;
   const statusEl = document.getElementById("btStatusText");
   const statsRow = document.getElementById("btStatsRow");
   const tableWrap = document.getElementById("btTableWrap");
@@ -672,13 +614,12 @@ function renderBacktestResults() {
   const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
   const totalReturnPct = (((finalEquity - startCapital) / startCapital) * 100).toFixed(2);
 
-  const stratLabel = STRATEGY_CATALOG[strategyId]?.shortName || strategyId;
-  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> using <strong>${stratLabel}</strong> from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${beExits.length} Breakeven, ${losses.length} SL).`;
+  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [ADX+VWAP / BB Snap • 2:1 R:R • Min 5% Profit] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${beExits.length} Breakeven, ${losses.length} SL).`;
 
   statsRow.innerHTML = `
     <div class="stat-chip accuracy-chip"><span>Win / Non-Loss Rate:</span> <strong class="accuracy-value">${nonLossRate}</strong></div>
-    <div class="stat-chip"><span>Profitable Trade %:</span> <strong style="color: var(--green);">${strictWinRate}</strong></div>
-    <div class="stat-chip"><span>Trades (Win/BE/SL):</span> <strong>${wins.length} / ${beExits.length} / ${losses.length}</strong></div>
+    <div class="stat-chip"><span>Target Hit Rate:</span> <strong style="color: var(--green);">${strictWinRate}</strong></div>
+    <div class="stat-chip"><span>Trades (TP/BE/SL):</span> <strong>${wins.length} / ${beExits.length} / ${losses.length}</strong></div>
     <div class="stat-chip"><span>Profit Factor:</span> <strong style="color: var(--accent);">${profitFactor}</strong></div>
     <div class="stat-chip"><span>Net Return:</span> <strong style="color: ${Number(totalReturnPct) >= 0 ? "var(--green)" : "var(--red)"};">${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%</strong></div>
     <div class="stat-chip"><span>End Equity:</span> <strong>${formatMoney(finalEquity)}</strong></div>
@@ -695,7 +636,7 @@ function renderBacktestResults() {
     const entryDate = new Date(t.entryTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     const exitDate = new Date(t.exitTime).toLocaleDateString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     let outcomeBadge = `<span class="status-pill status-open">STILL OPEN</span>`;
-    if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">TARGET HIT</span>`;
+    if (t.outcome === "TARGET_HIT") outcomeBadge = `<span class="status-pill status-target">TARGET HIT (≥5%)</span>`;
     else if (t.outcome === "BREAKEVEN_EXIT") outcomeBadge = `<span class="status-pill status-be">BREAKEVEN</span>`;
     else if (t.outcome === "STOPLOSS_HIT") outcomeBadge = `<span class="status-pill status-sl">STOP-LOSS HIT</span>`;
 
@@ -743,18 +684,18 @@ async function runGeminiCatalystCheck(setup, forceRefresh = false) {
   if (!apiKey || aiMode === "OFF") return null;
   if (aiQuotaExhausted && !forceRefresh) return null;
 
-  const cacheKey = `${setup.strategyId}_${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
+  const cacheKey = `${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
   const cached = aiVerdictCache[cacheKey];
   if (!forceRefresh && cached && Date.now() - cached.timestamp < 900000) {
     return cached;
   }
 
-  const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this technical setup:
+  const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this 2:1 R:R technical setup:
 Asset: ${setup.name} (${setup.ticker})
 Strategy: ${setup.strategy} (${setup.tfLabel})
 Proposed Direction: ${setup.preferredSide}
 Current Price: $${setup.cmp.toFixed(2)}
-Stop-Loss: $${setup.stopLoss.toFixed(2)} | Target: $${setup.targetPrice.toFixed(2)}
+Stop-Loss: $${setup.stopLoss.toFixed(2)} | Target (Min 5%): $${setup.targetPrice.toFixed(2)}
 Technical Confluence Score: ${setup.baseScore}% (RSI: ${setup.rsi14.toFixed(1)}, Volume Ratio: ${setup.volRatio.toFixed(2)}x)
 
 Reply in strict JSON with exactly two keys:
@@ -830,8 +771,8 @@ async function manualTriggerAiForCard(idx) {
   renderCards();
 }
 
-// --- Live Setup Evaluator (Evaluates a Specific Strategy for a Pair/Timeframe) ---
-function evaluateLiveCardForStrategy(strategyId, cfg, triggerCandles, dailyCandles, exactLivePrice = null) {
+// --- Live Setup Evaluator ---
+function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = null) {
   const syncedCandles = triggerCandles.map((c, idx) => {
     if (idx === triggerCandles.length - 1 && exactLivePrice && exactLivePrice > 0) {
       return {
@@ -844,13 +785,13 @@ function evaluateLiveCardForStrategy(strategyId, cfg, triggerCandles, dailyCandl
     return c;
   });
 
-  const snap = evaluateSelectedStrategy(strategyId, syncedCandles, dailyCandles, cfg.triggerTf);
+  const snap = evaluateCoreStrategy(syncedCandles, dailyCandles, cfg.triggerTf);
   const closes = syncedCandles.map(c => c.close);
 
-  const cacheKey = `${strategyId}_${cfg.symbol}_${cfg.triggerTf}_${snap.preferredSide}`;
+  const cacheKey = `${cfg.symbol}_${cfg.triggerTf}_${snap.preferredSide}`;
   const setup = {
-    strategyId,
-    strategyShort: STRATEGY_CATALOG[strategyId]?.shortName || strategyId,
+    strategyId: "CURRENT_HYBRID",
+    strategyShort: STRATEGY_INFO.shortName,
     symbol: cfg.symbol,
     ticker: cfg.ticker,
     name: cfg.name,
@@ -947,8 +888,8 @@ function renderCards() {
     const units = maxRiskUSDT / riskPerUnit;
     const positionNotional = units * activeEntry;
 
-    const slPct = (((activeStop - activeEntry) / activeEntry) * 100).toFixed(1);
-    const tgtPct = (((activeTarget - activeEntry) / activeEntry) * 100).toFixed(1);
+    const slPct = (((activeStop - activeEntry) / activeEntry) * 100).toFixed(2);
+    const tgtPct = (((activeTarget - activeEntry) / activeEntry) * 100).toFixed(2);
     const distFromCmpPct = (((s.perfectEntry75 - s.cmp) / s.cmp) * 100).toFixed(2);
 
     const dirClass = s.side === "LONG" ? "dir-long" : (s.side === "SHORT" ? "dir-short" : "dir-wait");
@@ -960,13 +901,13 @@ function renderCards() {
 
     const aiDeltaNote = s.aiDelta !== 0
       ? ` (Tech ${s.baseScore}% ${s.aiDelta > 0 ? "+" + s.aiDelta : s.aiDelta}% AI)`
-      : ` (${s.strategyShort})`;
+      : ` (2:1 R:R • Min 5% Target)`;
 
     const bannerText = s.isActionable
       ? (isLongBias ? "▲ GO LONG (SCORE > 75%)" : "▼ GO SHORT (SCORE > 75%)")
       : (isLongBias ? "⏸ WAIT — TREND BIAS: LONG" : "⏸ WAIT — TREND BIAS: SHORT");
 
-    const bannerSub = s.isActionable ? `BE Lock @ +${s.beTriggerR}R` : `Limit @ ${formatMoney(s.perfectEntry75)}`;
+    const bannerSub = s.isActionable ? `BE Lock @ +1.0R (+2.5%)` : `Limit @ ${formatMoney(s.perfectEntry75)}`;
 
     let aiHtml = "";
     if (s.aiLoading) {
@@ -999,7 +940,7 @@ function renderCards() {
               <span class="dir-pill ${dirClass}">${s.side}</span>
               <span class="cmp-tag">CMP: ${formatMoney(s.cmp)}</span>
             </div>
-            <div class="sector">${s.name} • <strong>${s.tfLabel}</strong> • <span class="strat-tag">${s.strategyShort}</span></div>
+            <div class="sector">${s.name} • <strong>${s.tfLabel}</strong></div>
           </div>
           <div class="card-actions">
             <button class="ai-btn small" onclick="manualTriggerAiForCard(${originalIdx})" title="Run Gemini AI News Check">✨ AI</button>
@@ -1060,20 +1001,20 @@ function renderCards() {
             <span class="pct-badge pct-neutral">${s.score > 75 ? "LIVE" : (Number(distFromCmpPct) >= 0 ? "+" + distFromCmpPct : distFromCmpPct) + "%"}</span>
           </div>
           <div class="level-box">
-            <span class="lbl">STOP (${s.atrMult}× ATR)</span>
+            <span class="lbl">STOP LOSS (1R)</span>
             <strong class="sl">${formatMoney(activeStop)}</strong>
-            <span class="pct-badge pct-sl">${slPct > 0 ? "+" + slPct : slPct}%</span>
+            <span class="pct-badge pct-sl">${Number(slPct) > 0 ? "+" + slPct : slPct}%</span>
           </div>
           <div class="level-box">
-            <span class="lbl">TARGET (${s.rrMult}R)</span>
+            <span class="lbl">TARGET (2R ≥5%)</span>
             <strong class="target">${formatMoney(activeTarget)}</strong>
-            <span class="pct-badge pct-target">${tgtPct > 0 ? "+" + tgtPct : tgtPct}%</span>
+            <span class="pct-badge pct-target">${Number(tgtPct) > 0 ? "+" + tgtPct : tgtPct}%</span>
           </div>
         </div>
 
         <div class="metrics">
           <span>Setup: <strong>${s.strategy}</strong></span>
-          <span>Trail: <strong>BE @ +${s.beTriggerR}R</strong></span>
+          <span>R:R: <strong>2 : 1</strong></span>
           <span>Vol: <strong>${s.volRatio.toFixed(2)}×</strong></span>
         </div>
 
@@ -1144,7 +1085,6 @@ function addSetupToHistory(setup) {
   const alreadyOpen = history.find(
     h => h.symbol === setup.symbol &&
          h.interval === setup.interval &&
-         (h.strategyId || "CURRENT_HYBRID") === setup.strategyId &&
          h.status === "OPEN"
   );
   if (alreadyOpen) return;
@@ -1154,16 +1094,14 @@ function addSetupToHistory(setup) {
   const targetPx = setup.score > 75 ? setup.targetPrice : setup.perfectTarget75;
 
   const record = {
-    id: `${setup.strategyId}_${setup.symbol}_${setup.interval}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id: `${setup.symbol}_${setup.interval}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     timestamp: Date.now(),
     dateStr: new Date().toLocaleDateString("en-IN"),
     timeStr: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-    strategyId: setup.strategyId,
     symbol: setup.symbol,
     ticker: setup.ticker,
     interval: setup.interval,
     tfLabel: setup.interval.toUpperCase(),
-    strategyShort: setup.strategyShort || "ADX+VWAP",
     side: sideToLog,
     score: setup.score,
     entryPrice: Number(entryPx),
@@ -1258,7 +1196,7 @@ function renderHistory() {
   `;
 
   if (!history.length) {
-    tbody.innerHTML = `<tr><td colspan="12" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring > 75% are tracked here automatically.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="11" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring > 75% are tracked here automatically.</td></tr>`;
     return;
   }
 
@@ -1277,7 +1215,6 @@ function renderHistory() {
         </td>
         <td>${item.dateStr} <span style="color:var(--muted);font-size:0.78rem;">${item.timeStr}</span></td>
         <td><strong>${item.ticker}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${item.tfLabel})</span></td>
-        <td style="color:#c4b5fd;font-size:0.78rem;font-weight:600;">${item.strategyShort || "ADX+VWAP"}</td>
         <td><span class="dir-pill ${item.side === "SHORT" ? "dir-short" : "dir-long"}">${item.side === "SHORT" ? "▼ SHORT" : "▲ LONG"}</span></td>
         <td><span class="table-score-pill ${scorePillClass}">${itemScore}%</span></td>
         <td style="color:var(--accent);">${formatMoney(item.entryPrice)}</td>
@@ -1304,7 +1241,6 @@ async function runHighProbScreener() {
   const status = document.getElementById("statusText");
   const modeBadge = document.getElementById("modeBadge");
   const scope = document.getElementById("scopeSelect").value;
-  const selectedStrategies = getSelectedLiveStrategies();
   const aiMode = document.getElementById("aiModeSelect").value;
   const hasApiKey = Boolean(document.getElementById("geminiKeyInput").value.trim());
   const autoLog = document.getElementById("autoLogSelect").value === "AUTO";
@@ -1312,7 +1248,7 @@ async function runHighProbScreener() {
 
   btn.disabled = true;
   btn.textContent = "Scanning...";
-  status.textContent = `Scanning ${selectedStrategies.length} selected strateg${selectedStrategies.length > 1 ? "ies" : "y"} across live perpetuals...`;
+  status.textContent = "Scanning ADX(≥22)+VWAP / BB Snap setups (2:1 R:R • Min 5% Profit)...";
 
   await updateUsdInrRate();
 
@@ -1326,20 +1262,18 @@ async function runHighProbScreener() {
         fetchPerpetualLivePrice(cfg.symbol)
       ]);
 
-      for (const strategyId of selectedStrategies) {
-        const setup = evaluateLiveCardForStrategy(strategyId, cfg, triggerCandles, dailyCandles, exactLivePrice);
+      const setup = evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice);
 
-        if (hasApiKey && aiMode === "AUTO_HIGH" && setup.score > 75 && !aiQuotaExhausted) {
-          setup.aiAnalysis = await runGeminiCatalystCheck(setup, false);
-          applyAiScoreAdjustment(setup);
-        }
-
-        if (setup.score > 75) {
-          triggerHighConfidenceNotification(setup);
-        }
-
-        results.push(setup);
+      if (hasApiKey && aiMode === "AUTO_HIGH" && setup.score > 75 && !aiQuotaExhausted) {
+        setup.aiAnalysis = await runGeminiCatalystCheck(setup, false);
+        applyAiScoreAdjustment(setup);
       }
+
+      if (setup.score > 75) {
+        triggerHighConfidenceNotification(setup);
+      }
+
+      results.push(setup);
     } catch (err) {
       lastErrorMsg = err.message;
       console.error(err);
@@ -1359,11 +1293,10 @@ async function runHighProbScreener() {
   await evaluateHistoryOutcomes();
 
   const validCount = currentSetups.filter(s => s.isActionable).length;
-  const activeStratNames = selectedStrategies.map(id => STRATEGY_CATALOG[id]?.shortName || id).join(" + ");
   if (currentSetups.length > 0) {
     modeBadge.className = "pill live-ok";
     modeBadge.textContent = `Feed: ${activeFeedSource} (1 USD = ₹${usdToInrRate.toFixed(2)})`;
-    status.textContent = `Scan complete [${activeStratNames}] • ${validCount} alert setup(s) > 75% (${new Date().toLocaleTimeString()})`;
+    status.textContent = `Scan complete [ADX+VWAP / BB Snap • 2:1 R:R] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
   } else {
     modeBadge.className = "pill live-err";
     modeBadge.textContent = "Feed: Connection Error";
@@ -1382,7 +1315,7 @@ async function runHighProbScreener() {
 
 function exportCSV() {
   if (!currentSetups.length) return;
-  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_USDT"];
+  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_Min5Pct_USD"];
   const rows = currentSetups.map(s => [
     s.ticker, s.tfLabel, `"${s.strategy}"`, s.side, s.preferredSide, `${s.score}%`,
     s.cmp.toFixed(2), s.perfectEntry75.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2)
@@ -1390,14 +1323,13 @@ function exportCSV() {
   const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `Crypto_MultiStrategy_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `ADX_VWAP_BBSnap_2to1_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
   loadPrefs();
   renderHistory();
-  await autoSelectBestStrategyOnPageRefresh();
   runHighProbScreener();
   startAutoRefreshLoop();
 });
