@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AlphaPulse Pro — Multi-Strategy Crypto Swing Agent & Backtester</title>
-  <link rel="stylesheet" href="crypto.css" />
+  <link rel="stylesheet" href="crypto.css?v=3" />
 </head>
 <body>
   <!-- Live Toast Notification Banner for >75% Confidence Setups -->
@@ -78,7 +78,7 @@
       <div class="control-group">
         <label>Currency</label>
         <select id="currencySelect" onchange="renderCards(); renderHistory(); renderBacktestResults();">
-          <option value="USDT">USDT ($)</option>
+          <option value="USDT">USDT (\$)</option>
           <option value="INR">INR (₹)</option>
         </select>
       </div>
@@ -112,7 +112,7 @@
     </div>
 
     <div class="status-bar">
-      <span id="statusText">Analyzing live market regime...</span>
+      <span id="statusText">Loading live market data...</span>
       <div class="status-pills">
         <span id="regimeBadge" class="pill ai-ok">Regime: Analyzing...</span>
         <span id="countdownBadge" class="timer-pill">Auto-refresh: Off</span>
@@ -212,7 +212,7 @@
               <th>Target</th>
               <th>Outcome</th>
               <th>Trade P&L (%)</th>
-              <th>Equity ($)</th>
+              <th>Equity (\$)</th>
             </tr>
           </thead>
           <tbody id="btTradesBody"></tbody>
@@ -262,7 +262,7 @@
     </section>
   </div>
 
-  <script src="strategies.js"></script>
-  <script src="app.js"></script>
+  <script src="strategies.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
