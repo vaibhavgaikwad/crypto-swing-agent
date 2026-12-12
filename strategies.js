@@ -119,21 +119,24 @@ function computeCalibrated2to1Levels(entryPrice, side, atr14, atrMult, triggerTf
   const atrRiskDist = atrMult * atr14;
   const riskDist = Math.max(atrRiskDist, entryPrice * minStopPct);
   const rewardDist = riskDist * RR_RATIO;
+  const minTargetPctLabel = (minStopPct * RR_RATIO * 100).toFixed(1);
 
   if (side === "LONG") {
     return {
       stopLoss: entryPrice - riskDist,
-      targetPrice: entryPrice + rewardDist
+      targetPrice: entryPrice + rewardDist,
+      minTargetPctLabel
     };
   }
   return {
     stopLoss: entryPrice + riskDist,
-    targetPrice: entryPrice - rewardDist
+    targetPrice: entryPrice - rewardDist,
+    minTargetPctLabel
   };
 }
 
 // ============================================================================
-// CORE STRATEGY: ADX(>=22)+VWAP+EMA Slope on 30m / BB(2.15) Snap on 1H & 4H
+// CORE STRATEGY: ADX(>=22)+VWAP+EMA Slope on 30m / BB Snap on 1H & 4H
 // ============================================================================
 function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
   const dailyCloses = dailyCandlesSlice.map(c => c.close);
@@ -160,7 +163,7 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
     const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
     const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
 
-    // Require 21-EMA to actively slope in trade direction (eliminates flat Asian-session chop)
+    // Require 21-EMA to actively slope in trade direction (eliminates flat chop)
     const is30mBullish = (ema21 > ema50) && (ema21 > ema21Prev3) && (cmp >= ema50 * 0.998);
     const is30mBearish = (ema21 < ema50) && (ema21 < ema21Prev3) && (cmp <= ema50 * 1.002);
     const preferredSide = is30mBullish ? "LONG" : (is30mBearish ? "SHORT" : (dailyPrice >= dailyEma50 ? "LONG" : "SHORT"));
@@ -243,11 +246,12 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
 
     return {
       strategyId: "CURRENT_HYBRID",
-      strategyName: "30m ADX(≥22) + VWAP Reclaim (2:1 ATR)",
+      strategyName: "30m ADX(≥22) + VWAP Reclaim (2:1)",
       preferredSide,
       baseScore,
       rrMult,
       atrMult,
+      minTargetPctLabel: liveLevels.minTargetPctLabel,
       cmp,
       stopLoss: liveLevels.stopLoss,
       targetPrice: liveLevels.targetPrice,
@@ -264,7 +268,7 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
         { label: `Momentum RSI: ${rsi14.toFixed(1)}`, pts: `${rsiPts}/25`, pass: rsiPts >= 17 },
         { label: `Reclaim + Vol (${volRatio.toFixed(2)}×)`, pts: `${triggerPts}/20`, pass: triggerPts >= 17 }
       ],
-      activeSummary: `Confirmed 30m ${preferredSide} reclaim (${baseScore}%): ADX(14) at ${adx14.toFixed(1)} with sloping 21-EMA, calibrated 1.8× ATR stop and 2:1 intraday target.`,
+      activeSummary: `Confirmed 30m ${preferredSide} reclaim (${baseScore}%): ADX(14) at ${adx14.toFixed(1)} with sloping 21-EMA, calibrated 1.8× ATR stop and 2:1 target (≥${liveLevels.minTargetPctLabel}%).`,
       waitSummary: adx14 < 22
         ? `30m ADX(14) is ${adx14.toFixed(1)} (< 22 chop filter active) — skipping low-momentum range.`
         : `Waiting for pullback into 21-EMA/VWAP (${perfectEntryNote}) to reach >75% confidence.`
@@ -364,6 +368,7 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
     baseScore,
     rrMult,
     atrMult,
+    minTargetPctLabel: liveLevels.minTargetPctLabel,
     cmp,
     stopLoss: liveLevels.stopLoss,
     targetPrice: liveLevels.targetPrice,
