@@ -1,5 +1,5 @@
 // ============================================================================
-// app.js — Multi-Strategy Live Scanner, Delta India Sync, >75% Alerts & Backtester
+// app.js — Multi-Strategy Live Scanner, Perpetual Feed, >75% Alerts & Backtester
 // ============================================================================
 
 const STORAGE_KEY = "alphapulse_pro_crypto_history_v2";
@@ -59,18 +59,21 @@ const PAIRS_CONFIG = {
 // --- Multi-Select Strategy Helpers ---
 function getSelectedLiveStrategies() {
   const checked = [];
-  if (document.getElementById("chkStratHybrid")?.checked) checked.push("CURRENT_HYBRID");
-  if (document.getElementById("chkStratRsiDiv")?.checked) checked.push("RSI_DIV_RECLAIM");
+  const chk1 = document.getElementById("chkStratHybrid");
+  const chk2 = document.getElementById("chkStratRsiDiv");
+  if (chk1 && chk1.checked) checked.push("CURRENT_HYBRID");
+  if (chk2 && chk2.checked) checked.push("RSI_DIV_RECLAIM");
   return checked.length ? checked : ["CURRENT_HYBRID"];
 }
 
 function onLiveStrategyCheckboxChange(changedEl) {
-  const selected = getSelectedLiveStrategies();
-  // Prevent unchecking both boxes so at least 1 strategy stays active
-  if (!document.getElementById("chkStratHybrid").checked && !document.getElementById("chkStratRsiDiv").checked) {
+  const chk1 = document.getElementById("chkStratHybrid");
+  const chk2 = document.getElementById("chkStratRsiDiv");
+  if (chk1 && chk2 && !chk1.checked && !chk2.checked) {
     changedEl.checked = true;
     return;
   }
+  const selected = getSelectedLiveStrategies();
   localStorage.setItem(MULTI_STRAT_PREF_KEY, JSON.stringify(selected));
   runHighProbScreener();
 }
@@ -199,7 +202,6 @@ function loadPrefs() {
       document.getElementById("chkStratHybrid").checked = savedStrats.includes("CURRENT_HYBRID");
       document.getElementById("chkStratRsiDiv").checked = savedStrats.includes("RSI_DIV_RECLAIM");
     } else {
-      // Default: both strategies checked so user receives alerts for both
       document.getElementById("chkStratHybrid").checked = true;
       document.getElementById("chkStratRsiDiv").checked = true;
     }
@@ -218,7 +220,6 @@ function loadPrefs() {
   updateAiStatusBadge();
 }
 
-// Runs once when page loads / refreshes to display market regime & set backtester default
 async function autoSelectBestStrategyOnPageRefresh() {
   const regimeBadge = document.getElementById("regimeBadge");
   try {
@@ -323,22 +324,20 @@ async function updateUsdInrRate() {
   } catch {}
 }
 
-// --- Live Perpetual Ticker Sync (Matches Delta Exchange India & Shark Exchange) ---
-async function fetchDeltaIndiaLivePrice(symbol) {
+// --- Live Perpetual Ticker Sync (Bybit Linear Perpetuals -> Delta India -> Binance) ---
+async function fetchPerpetualLivePrice(symbol) {
   if (liveTickerCache[symbol] && Date.now() - liveTickerCache[symbol].fetchedAt < 2500) {
     return liveTickerCache[symbol].price;
   }
 
-  const deltaSymbol = symbol.replace("USDT", "USD");
-
   try {
-    const res = await fetchWithTimeout(`https://api.india.delta.exchange/v2/tickers/${deltaSymbol}`, 4500);
+    const res = await fetchWithTimeout(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${symbol}`, 4500);
     if (res.ok) {
       const json = await res.json();
-      const result = json?.result;
-      const livePx = Number(result?.close || result?.mark_price || result?.spot_price);
+      const item = json?.result?.list?.[0];
+      const livePx = Number(item?.markPrice || item?.lastPrice);
       if (livePx > 0) {
-        activeFeedSource = "Delta India Live";
+        activeFeedSource = "Perpetual Mark Live";
         liveTickerCache[symbol] = { fetchedAt: Date.now(), price: livePx };
         return livePx;
       }
@@ -346,13 +345,14 @@ async function fetchDeltaIndiaLivePrice(symbol) {
   } catch {}
 
   try {
-    const res = await fetchWithTimeout(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${symbol}`, 4500);
+    const deltaSymbol = symbol.replace("USDT", "USD");
+    const res = await fetchWithTimeout(`https://api.india.delta.exchange/v2/tickers/${deltaSymbol}`, 4000);
     if (res.ok) {
       const json = await res.json();
-      const item = json?.result?.list?.[0];
-      const livePx = Number(item?.lastPrice || item?.markPrice);
+      const result = json?.result;
+      const livePx = Number(result?.mark_price || result?.close);
       if (livePx > 0) {
-        activeFeedSource = "Perpetual Live";
+        activeFeedSource = "Delta India Live";
         liveTickerCache[symbol] = { fetchedAt: Date.now(), price: livePx };
         return livePx;
       }
@@ -362,7 +362,7 @@ async function fetchDeltaIndiaLivePrice(symbol) {
   return null;
 }
 
-// --- Multi-Exchange Public Candle Fetcher ---
+// --- Multi-Exchange Public Candle Fetcher (Bybit Linear Perpetual -> Binance Vision -> CryptoCompare) ---
 async function fetchWithTimeout(url, ms = 7000) {
   const ctrl = new AbortController();
   const id = setTimeout(() => ctrl.abort(), ms);
@@ -385,35 +385,6 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
 
   const intervalMsMap = { "30m": 1800000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
   const barMs = intervalMsMap[interval] || 3600000;
-
-  try {
-    const deltaSymbol = symbol.replace("USDT", "USD");
-    const resSecMap = { "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400 };
-    const stepSec = resSecMap[interval] || 3600;
-    const endSec = Math.floor(Date.now() / 1000);
-    const startSec = endSec - (limit * stepSec);
-    const deltaUrl = `https://api.india.delta.exchange/v2/history/candles?resolution=${interval}&symbol=${deltaSymbol}&start=${startSec}&end=${endSec}`;
-    const res = await fetchWithTimeout(deltaUrl, 6500);
-    if (res.ok) {
-      const json = await res.json();
-      const list = json?.result;
-      if (Array.isArray(list) && list.length >= 55) {
-        const sorted = list.slice().sort((a, b) => Number(a.time) - Number(b.time));
-        const candles = sorted.map(k => ({
-          openTime: Number(k.time) * 1000,
-          open: Number(k.open),
-          high: Number(k.high),
-          low: Number(k.low),
-          close: Number(k.close),
-          volume: Number(k.volume || 1),
-          closeTime: (Number(k.time) * 1000) + barMs - 1
-        }));
-        activeFeedSource = "Delta India Live";
-        candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
-        return candles;
-      }
-    }
-  } catch {}
 
   try {
     const bybitIntervalMap = { "30m": "30", "1h": "60", "4h": "240", "1d": "D" };
@@ -466,6 +437,37 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
       }
     } catch {}
   }
+
+  try {
+    const fsym = symbol.replace("USDT", "");
+    const ccConfig = {
+      "30m": { endpoint: "histominute", aggregate: 30 },
+      "1h": { endpoint: "histohour", aggregate: 1 },
+      "4h": { endpoint: "histohour", aggregate: 4 },
+      "1d": { endpoint: "histoday", aggregate: 1 }
+    }[interval] || { endpoint: "histohour", aggregate: 1 };
+
+    const ccUrl = `https://min-api.cryptocompare.com/data/v2/${ccConfig.endpoint}?fsym=${fsym}&tsym=USD&limit=${Math.min(1000, limit)}&aggregate=${ccConfig.aggregate}`;
+    const res = await fetchWithTimeout(ccUrl, 6500);
+    if (res.ok) {
+      const json = await res.json();
+      const rows = json?.Data?.Data;
+      if (Array.isArray(rows) && rows.length >= 55) {
+        const candles = rows.map(k => ({
+          openTime: Number(k.time) * 1000,
+          open: Number(k.open),
+          high: Number(k.high),
+          low: Number(k.low),
+          close: Number(k.close),
+          volume: Number(k.volumefrom || 1),
+          closeTime: (Number(k.time) * 1000) + barMs - 1
+        }));
+        activeFeedSource = "CryptoCompare Live";
+        candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+        return candles;
+      }
+    }
+  } catch {}
 
   throw new Error(`All public market feeds unreachable for ${symbol} ${interval}`);
 }
@@ -1139,7 +1141,6 @@ function addSetupToHistory(setup) {
   const history = loadHistory();
   const sideToLog = setup.side === "WAIT" ? setup.preferredSide : setup.side;
 
-  // Prevent duplicate open entry for the same symbol + timeframe + strategy
   const alreadyOpen = history.find(
     h => h.symbol === setup.symbol &&
          h.interval === setup.interval &&
@@ -1205,7 +1206,7 @@ async function evaluateHistoryOutcomes() {
       continue;
     }
 
-    const livePx = await fetchDeltaIndiaLivePrice(item.symbol);
+    const livePx = await fetchPerpetualLivePrice(item.symbol);
     const latestCandle = candles[candles.length - 1];
     item.latestPrice = livePx || latestCandle.close;
 
@@ -1322,10 +1323,9 @@ async function runHighProbScreener() {
       const [triggerCandles, dailyCandles, exactLivePrice] = await Promise.all([
         fetchBinanceCandles(cfg.symbol, cfg.triggerTf, 120),
         fetchBinanceCandles(cfg.symbol, "1d", 120),
-        fetchDeltaIndiaLivePrice(cfg.symbol)
+        fetchPerpetualLivePrice(cfg.symbol)
       ]);
 
-      // Evaluate every selected strategy on this pair/timeframe
       for (const strategyId of selectedStrategies) {
         const setup = evaluateLiveCardForStrategy(strategyId, cfg, triggerCandles, dailyCandles, exactLivePrice);
 
@@ -1382,7 +1382,7 @@ async function runHighProbScreener() {
 
 function exportCSV() {
   if (!currentSetups.length) return;
-  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_USD"];
+  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_USDT"];
   const rows = currentSetups.map(s => [
     s.ticker, s.tfLabel, `"${s.strategy}"`, s.side, s.preferredSide, `${s.score}%`,
     s.cmp.toFixed(2), s.perfectEntry75.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2)
