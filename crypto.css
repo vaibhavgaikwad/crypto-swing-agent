@@ -119,6 +119,39 @@ label {
   text-overflow: ellipsis;
 }
 
+/* Multi-Select Strategy Toggle Pills */
+.strategy-multi-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 38px;
+  align-items: center;
+}
+
+.strat-check-pill {
+  flex: 1 1 170px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.strat-check-pill:has(input:checked) {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: rgba(56, 189, 248, 0.1);
+  color: #e0f2fe;
+}
+
 input[type="number"],
 input[type="password"],
 select {
@@ -138,6 +171,7 @@ input[type="checkbox"] {
   accent-color: var(--accent);
   cursor: pointer;
   vertical-align: middle;
+  flex-shrink: 0;
 }
 
 button {
@@ -250,6 +284,16 @@ button.small { padding: 6px 10px; min-height: 32px; font-size: 0.78rem; }
   padding: 2px 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
+}
+
+.strat-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #c4b5fd;
+  background: rgba(167, 139, 250, 0.14);
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(167, 139, 250, 0.35);
 }
 
 .dir-pill {
