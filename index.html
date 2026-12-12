@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — Dual-Strategy Crypto Swing Agent & Backtester</title>
+  <title>AlphaPulse Pro — Multi-Strategy Crypto Swing Agent & Backtester</title>
   <link rel="stylesheet" href="crypto.css" />
 </head>
 <body>
@@ -13,9 +13,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">Market-Adaptive Dual-Strategy Agent</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Multi-Strategy Live Scanner & Backtester</span></h1>
         <p class="subtitle">
-          Independent Live & Backtest Strategy Controls • >75% Score Alerts • Exact 75% Entry Level Calculator
+          Multi-Select Live Strategies • Simultaneous >75% Notifications • Exact 75% Entry Level Calculator
         </p>
       </div>
       <div class="header-actions">
@@ -27,11 +27,17 @@
 
     <div class="controls">
       <div class="control-group span-wide">
-        <label>Live Scanner Strategy (Independent)</label>
-        <select id="strategySelect" onchange="runHighProbScreener()">
-          <option value="CURRENT_HYBRID">1. ADX(≥22)+VWAP / BB Snap (Hybrid)</option>
-          <option value="RSI_DIV_RECLAIM">2. RSI Divergence + 20-EMA Reclaim (1.50R)</option>
-        </select>
+        <label>Live Scanner Strategies (Multi-Select for Alerts)</label>
+        <div class="strategy-multi-box">
+          <label class="strat-check-pill">
+            <input type="checkbox" id="chkStratHybrid" value="CURRENT_HYBRID" checked onchange="onLiveStrategyCheckboxChange(this)" />
+            <span>1. ADX(≥22)+VWAP / BB Snap</span>
+          </label>
+          <label class="strat-check-pill">
+            <input type="checkbox" id="chkStratRsiDiv" value="RSI_DIV_RECLAIM" checked onchange="onLiveStrategyCheckboxChange(this)" />
+            <span>2. RSI Divergence + 20-EMA (1.50R)</span>
+          </label>
+        </div>
       </div>
       <div class="control-group">
         <label>Pairs & Timeframes</label>
@@ -106,7 +112,7 @@
     </div>
 
     <div class="status-bar">
-      <span id="statusText">Analyzing live market regime to select optimal strategy...</span>
+      <span id="statusText">Analyzing live market regime...</span>
       <div class="status-pills">
         <span id="regimeBadge" class="pill ai-ok">Regime: Analyzing...</span>
         <span id="countdownBadge" class="timer-pill">Auto-refresh: Off</span>
@@ -122,7 +128,7 @@
       <div class="section-header">
         <div>
           <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Strategy Historical Backtester (Compare Both Strategies)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Select either strategy independently below without changing your Live Scanner strategy above.</p>
+          <p style="font-size: 0.8rem; color: var(--muted);">Select either strategy independently below to test historical win rate and net profit.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
