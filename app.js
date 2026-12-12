@@ -1,5 +1,5 @@
 // ============================================================================
-// app.js — Live Scanner & Backtester Synced to Timeframe-Calibrated 2:1 R:R
+// app.js — Live Scanner & 5-Year / 1,00,000-Candle Historical Backtester
 // ============================================================================
 
 const STORAGE_KEY = "alphapulse_pro_crypto_history_v3";
@@ -307,7 +307,7 @@ async function fetchPerpetualLivePrice(symbol) {
   return null;
 }
 
-// --- Multi-Exchange Public Candle Fetcher ---
+// --- Single-Page Candle Fetcher (Up to 1,000 Candles with Optional endTimeMs) ---
 async function fetchWithTimeout(url, ms = 7000) {
   const ctrl = new AbortController();
   const id = setTimeout(() => ctrl.abort(), ms);
@@ -321,25 +321,30 @@ async function fetchWithTimeout(url, ms = 7000) {
   }
 }
 
-async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
+async function fetchBinanceCandles(symbol, interval = "4h", limit = 120, endTimeMs = null) {
+  const useCache = !endTimeMs;
   const cacheKey = `${symbol}_${interval}_${limit}`;
   const ttl = limit > 200 ? 60000 : (interval === "1d" ? 60000 : 3000);
-  if (candleCache[cacheKey] && Date.now() - candleCache[cacheKey].fetchedAt < ttl) {
+  if (useCache && candleCache[cacheKey] && Date.now() - candleCache[cacheKey].fetchedAt < ttl) {
     return candleCache[cacheKey].data;
   }
 
   const intervalMsMap = { "30m": 1800000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
   const barMs = intervalMsMap[interval] || 3600000;
+  const batchLimit = Math.min(1000, limit);
 
+  // 1. Bybit V5 Linear Perpetual Klines
   try {
     const bybitIntervalMap = { "30m": "30", "1h": "60", "4h": "240", "1d": "D" };
     const bInt = bybitIntervalMap[interval] || "60";
-    const bybitUrl = `https://api.bybit.com/v5/market/kline?category=linear&symbol=${symbol}&interval=${bInt}&limit=${Math.min(1000, limit)}`;
-    const res = await fetchWithTimeout(bybitUrl, 6500);
+    let bybitUrl = `https://api.bybit.com/v5/market/kline?category=linear&symbol=${symbol}&interval=${bInt}&limit=${batchLimit}`;
+    if (endTimeMs) bybitUrl += `&end=${endTimeMs}`;
+
+    const res = await fetchWithTimeout(bybitUrl, 7500);
     if (res.ok) {
       const json = await res.json();
       const list = json?.result?.list;
-      if (Array.isArray(list) && list.length >= 55) {
+      if (Array.isArray(list) && list.length > 0) {
         const candles = list.slice().reverse().map(k => ({
           openTime: Number(k[0]),
           open: Number(k[1]),
@@ -350,23 +355,27 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
           closeTime: Number(k[0]) + barMs - 1
         }));
         activeFeedSource = "Perpetual Live";
-        candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+        if (useCache && candles.length >= 55) {
+          candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+        }
         return candles;
       }
     }
   } catch {}
 
+  // 2. Binance Data Vision & Standard Endpoints
+  const endParam = endTimeMs ? `&endTime=${endTimeMs}` : "";
   const binanceUrls = [
-    `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
-    `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
+    `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${batchLimit}${endParam}`,
+    `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${batchLimit}${endParam}`
   ];
 
   for (const url of binanceUrls) {
     try {
-      const res = await fetchWithTimeout(url, 6000);
+      const res = await fetchWithTimeout(url, 7000);
       if (!res.ok) continue;
       const raw = await res.json();
-      if (Array.isArray(raw) && raw.length >= 55) {
+      if (Array.isArray(raw) && raw.length > 0) {
         const candles = raw.map(k => ({
           openTime: Number(k[0]),
           open: Number(k[1]),
@@ -377,12 +386,15 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
           closeTime: Number(k[6])
         }));
         activeFeedSource = "Binance Live";
-        candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+        if (useCache && candles.length >= 55) {
+          candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+        }
         return candles;
       }
     } catch {}
   }
 
+  // 3. CryptoCompare Fallback
   try {
     const fsym = symbol.replace("USDT", "");
     const ccConfig = {
@@ -392,12 +404,14 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
       "1d": { endpoint: "histoday", aggregate: 1 }
     }[interval] || { endpoint: "histohour", aggregate: 1 };
 
-    const ccUrl = `https://min-api.cryptocompare.com/data/v2/${ccConfig.endpoint}?fsym=${fsym}&tsym=USD&limit=${Math.min(1000, limit)}&aggregate=${ccConfig.aggregate}`;
-    const res = await fetchWithTimeout(ccUrl, 6500);
+    let ccUrl = `https://min-api.cryptocompare.com/data/v2/${ccConfig.endpoint}?fsym=${fsym}&tsym=USD&limit=${batchLimit}&aggregate=${ccConfig.aggregate}`;
+    if (endTimeMs) ccUrl += `&toTs=${Math.floor(endTimeMs / 1000)}`;
+
+    const res = await fetchWithTimeout(ccUrl, 7000);
     if (res.ok) {
       const json = await res.json();
       const rows = json?.Data?.Data;
-      if (Array.isArray(rows) && rows.length >= 55) {
+      if (Array.isArray(rows) && rows.length > 0) {
         const candles = rows.map(k => ({
           openTime: Number(k.time) * 1000,
           open: Number(k.open),
@@ -408,7 +422,9 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
           closeTime: (Number(k.time) * 1000) + barMs - 1
         }));
         activeFeedSource = "CryptoCompare Live";
-        candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+        if (useCache && candles.length >= 55) {
+          candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+        }
         return candles;
       }
     }
@@ -417,28 +433,87 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   throw new Error(`All public market feeds unreachable for ${symbol} ${interval}`);
 }
 
-// --- Historical Backtesting Engine (ONLY Stop-Loss & Target — Same Rules as Live Scanner) ---
+// --- Paginated Historical Fetcher (Supports up to 1,00,000 Candles in 1,000-bar Chunks) ---
+async function fetchPaginatedCandles(symbol, interval, totalBars, onProgress = null) {
+  const fullCacheKey = `PAGINATED_${symbol}_${interval}_${totalBars}`;
+  if (candleCache[fullCacheKey] && Date.now() - candleCache[fullCacheKey].fetchedAt < 300000) {
+    return candleCache[fullCacheKey].data;
+  }
+
+  if (totalBars <= 1000) {
+    return fetchBinanceCandles(symbol, interval, totalBars, null);
+  }
+
+  const allMap = new Map();
+  let cursorEndMs = null;
+  const maxBatches = Math.ceil(totalBars / 1000) + 2;
+
+  for (let batch = 1; batch <= maxBatches && allMap.size < totalBars; batch++) {
+    if (onProgress) {
+      onProgress(allMap.size, totalBars, batch);
+    }
+
+    const chunk = await fetchBinanceCandles(symbol, interval, 1000, cursorEndMs);
+    if (!chunk || !chunk.length) break;
+
+    let addedCount = 0;
+    for (const c of chunk) {
+      if (!allMap.has(c.openTime)) {
+        allMap.set(c.openTime, c);
+        addedCount++;
+      }
+    }
+
+    if (addedCount === 0 || chunk.length < 50) break;
+
+    cursorEndMs = chunk[0].openTime - 1;
+
+    if (batch % 5 === 0) {
+      await new Promise(r => setTimeout(r, 120));
+    }
+  }
+
+  const sorted = Array.from(allMap.values()).sort((a, b) => a.openTime - b.openTime);
+  const trimmed = sorted.slice(-totalBars);
+
+  if (trimmed.length >= 100) {
+    candleCache[fullCacheKey] = { fetchedAt: Date.now(), data: trimmed };
+  }
+  return trimmed;
+}
+
+// --- Historical Backtesting Engine (ONLY Stop-Loss & Target — Up to 5 Years / 1,00,000 Bars) ---
 async function runStrategyBacktest() {
   const btn = document.getElementById("runBacktestBtn");
   const statusEl = document.getElementById("btStatusText");
   const symbol = document.getElementById("btSymbolSelect").value;
   const interval = document.getElementById("btIntervalSelect").value;
-  const bars = Number(document.getElementById("btBarsSelect").value) || 1000;
+  const bars = Number(document.getElementById("btBarsSelect").value) || 15000;
   const minScore = Number(document.getElementById("btMinScoreSelect").value) || 75;
   const roundTripFee = Number(document.getElementById("btFeeSelect").value) || 0.001;
   const startCapital = parseFloat(document.getElementById("capitalInput").value) || 2500;
   const riskPct = (parseFloat(document.getElementById("riskInput").value) || 1.5) / 100;
 
   btn.disabled = true;
-  btn.textContent = "Running Backtest...";
-  statusEl.textContent = `Fetching ${bars} closed ${interval.toUpperCase()} candles + 250 daily candles for ${symbol}...`;
+  btn.textContent = "Fetching History...";
+  statusEl.textContent = `Initializing ${bars.toLocaleString("en-IN")}-candle fetch for ${symbol} (${interval.toUpperCase()})...`;
 
   try {
     await updateUsdInrRate();
+
+    const intervalHoursMap = { "30m": 0.5, "1h": 1, "4h": 4 };
+    const totalDaysNeeded = Math.min(2200, Math.ceil((bars * (intervalHoursMap[interval] || 1)) / 24) + 120);
+
     const [triggerCandles, dailyCandles] = await Promise.all([
-      fetchBinanceCandles(symbol, interval, bars),
-      fetchBinanceCandles(symbol, "1d", 250)
+      fetchPaginatedCandles(symbol, interval, bars, (loaded, target) => {
+        statusEl.textContent = `Downloading ${symbol} (${interval.toUpperCase()}) history: ${loaded.toLocaleString("en-IN")} / ${target.toLocaleString("en-IN")} candles...`;
+      }),
+      fetchPaginatedCandles(symbol, "1d", totalDaysNeeded)
     ]);
+
+    btn.textContent = "Simulating Trades...";
+    statusEl.textContent = `Simulating strategy across ${triggerCandles.length.toLocaleString("en-IN")} closed candles...`;
+    await new Promise(r => setTimeout(r, 20));
 
     const closedTrigger = triggerCandles.slice(0, -1);
     const trades = [];
@@ -448,8 +523,19 @@ async function runStrategyBacktest() {
     let peakEquity = startCapital;
     let maxDrawdownPct = 0;
 
+    let dailyEndIdx = 0;
+
     for (let i = 60; i < closedTrigger.length; i++) {
       const bar = closedTrigger[i];
+
+      if (i % 8000 === 0) {
+        statusEl.textContent = `Simulating bar ${i.toLocaleString("en-IN")} / ${closedTrigger.length.toLocaleString("en-IN")}...`;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+
+      while (dailyEndIdx < dailyCandles.length && dailyCandles[dailyEndIdx].closeTime <= bar.closeTime) {
+        dailyEndIdx++;
+      }
 
       if (activeTrade) {
         let exitReason = null;
@@ -507,10 +593,10 @@ async function runStrategyBacktest() {
       if (i < cooldownUntilBar) continue;
 
       const triggerWindow = closedTrigger.slice(Math.max(0, i - 79), i + 1);
-      const validDailyWindow = dailyCandles.filter(d => d.closeTime <= bar.closeTime);
+      const validDailyWindow = dailyCandles.slice(Math.max(0, dailyEndIdx - 110), dailyEndIdx);
       if (validDailyWindow.length < 55) continue;
 
-      const snap = evaluateCoreStrategy(triggerWindow, validDailyWindow.slice(-110), interval);
+      const snap = evaluateCoreStrategy(triggerWindow, validDailyWindow, interval);
       if (snap.baseScore >= minScore) {
         const riskPerUnit = Math.abs(snap.cmp - snap.stopLoss);
         if (riskPerUnit <= 0) continue;
@@ -594,7 +680,7 @@ function renderBacktestResults() {
   const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
   const totalReturnPct = (((finalEquity - startCapital) / startCapital) * 100).toFixed(2);
 
-  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [ADX+VWAP / BB Snap • Timeframe 2:1 R:R] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${losses.length} Stop-Loss).`;
+  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [ADX+VWAP / BB Snap • Pure SL/Target] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${losses.length} Stop-Loss).`;
 
   statsRow.innerHTML = `
     <div class="stat-chip accuracy-chip"><span>Winning Trade %:</span> <strong class="accuracy-value">${winRate}</strong></div>
@@ -668,7 +754,7 @@ async function runGeminiCatalystCheck(setup, forceRefresh = false) {
     return cached;
   }
 
-  const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this 2:1 R:R technical setup:
+  const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this technical setup:
 Asset: ${setup.name} (${setup.ticker})
 Strategy: ${setup.strategy} (${setup.tfLabel})
 Proposed Direction: ${setup.preferredSide}
@@ -749,7 +835,7 @@ async function manualTriggerAiForCard(idx) {
   renderCards();
 }
 
-// --- Live Setup Evaluator (Uses Identical evaluateCoreStrategy Rules as Backtester) ---
+// --- Live Setup Evaluator ---
 function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = null) {
   const syncedCandles = triggerCandles.map((c, idx) => {
     if (idx === triggerCandles.length - 1 && exactLivePrice && exactLivePrice > 0) {
@@ -1301,7 +1387,7 @@ function exportCSV() {
   const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `ADX_VWAP_BBSnap_Calibrated2to1_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `ADX_VWAP_BBSnap_5Y_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
 
