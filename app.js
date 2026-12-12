@@ -1,5 +1,5 @@
 // ============================================================================
-// app.js — Single-Strategy Live Scanner & Pure Stop-Loss / Target Backtester
+// app.js — Live Scanner & Backtester Synced to Timeframe-Calibrated 2:1 R:R
 // ============================================================================
 
 const STORAGE_KEY = "alphapulse_pro_crypto_history_v3";
@@ -28,30 +28,30 @@ let countdownTimerId = null;
 
 const PAIRS_CONFIG = {
   BTC_ETH_ALL: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing (Min 8%)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing (Min 8%)" },
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing (2:1 • Min 3.6%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing (2:1 • Min 3.6%)" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (2:1 • Min 8.0%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (2:1 • Min 8.0%)" }
   ],
   BTC_ETH_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" }
   ],
   MAJORS_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
-    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
-    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" },
-    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday (Min 8%)" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday (2:1 • Min 1.8%)" }
   ],
   MAJORS_4H: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
-    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
-    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" },
-    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing (Min 8%)" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (2:1 • Min 8.0%)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (2:1 • Min 8.0%)" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing (2:1 • Min 8.0%)" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing (2:1 • Min 8.0%)" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing (2:1 • Min 8.0%)" }
   ]
 };
 
@@ -84,6 +84,7 @@ function showVisualAlertToast(setup) {
 
   const isLong = setup.preferredSide === "LONG";
   const accentColor = isLong ? "#10b981" : "#ef4444";
+  const tgtMovePct = Math.abs(((setup.targetPrice - setup.cmp) / setup.cmp) * 100).toFixed(2);
   const toast = document.createElement("div");
   toast.style.cssText = `
     background: #131a2a;
@@ -103,7 +104,7 @@ function showVisualAlertToast(setup) {
       <strong>${isLong ? "▲ GO LONG" : "▼ GO SHORT"}</strong> • Entry: <strong style="color:#38bdf8;">${formatMoney(setup.cmp)}</strong>
     </div>
     <div style="color:#94a3b8; font-size:0.78rem;">
-      SL: <span style="color:#ef4444;">${formatMoney(setup.stopLoss)}</span> | Target (≥8%): <span style="color:#10b981;">${formatMoney(setup.targetPrice)}</span>
+      SL: <span style="color:#ef4444;">${formatMoney(setup.stopLoss)}</span> | Target (+${tgtMovePct}%): <span style="color:#10b981;">${formatMoney(setup.targetPrice)}</span>
     </div>
   `;
   container.prepend(toast);
@@ -125,7 +126,7 @@ function triggerHighConfidenceNotification(setup) {
 
   if ("Notification" in window && Notification.permission === "granted") {
     const dir = setup.preferredSide === "LONG" ? "▲ LONG" : "▼ SHORT";
-    new Notification(`${setup.ticker} (${setup.score}%) — Min 8% Target`, {
+    new Notification(`${setup.ticker} (${setup.score}%) — 2:1 Setup`, {
       body: `${dir} on ${setup.interval.toUpperCase()} | Entry: ${formatMoney(setup.cmp)} | SL: ${formatMoney(setup.stopLoss)} | Target: ${formatMoney(setup.targetPrice)}`
     });
   }
@@ -416,7 +417,7 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   throw new Error(`All public market feeds unreachable for ${symbol} ${interval}`);
 }
 
-// --- Historical Backtesting Engine (ONLY Stop-Loss & Target — No Breakeven) ---
+// --- Historical Backtesting Engine (ONLY Stop-Loss & Target — Same Rules as Live Scanner) ---
 async function runStrategyBacktest() {
   const btn = document.getElementById("runBacktestBtn");
   const statusEl = document.getElementById("btStatusText");
@@ -593,7 +594,7 @@ function renderBacktestResults() {
   const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "0.00");
   const totalReturnPct = (((finalEquity - startCapital) / startCapital) * 100).toFixed(2);
 
-  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [ADX+VWAP / BB Snap • Pure SL/Target] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${losses.length} Stop-Loss).`;
+  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [ADX+VWAP / BB Snap • Timeframe 2:1 R:R] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> • ${closedTrades.length} completed trades (${wins.length} Targets, ${losses.length} Stop-Loss).`;
 
   statsRow.innerHTML = `
     <div class="stat-chip accuracy-chip"><span>Winning Trade %:</span> <strong class="accuracy-value">${winRate}</strong></div>
@@ -667,12 +668,12 @@ async function runGeminiCatalystCheck(setup, forceRefresh = false) {
     return cached;
   }
 
-  const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this technical setup:
+  const prompt = `You are a senior crypto swing-trading risk analyst. Evaluate whether current macro news, regulatory headlines, or market sentiment supports or vetoes this 2:1 R:R technical setup:
 Asset: ${setup.name} (${setup.ticker})
 Strategy: ${setup.strategy} (${setup.tfLabel})
 Proposed Direction: ${setup.preferredSide}
 Current Price: $${setup.cmp.toFixed(2)}
-Stop-Loss: $${setup.stopLoss.toFixed(2)} | Target (Min 8%): $${setup.targetPrice.toFixed(2)}
+Stop-Loss: $${setup.stopLoss.toFixed(2)} | Target (Min ${setup.minTargetPctLabel}%): $${setup.targetPrice.toFixed(2)}
 Technical Confluence Score: ${setup.baseScore}% (RSI: ${setup.rsi14.toFixed(1)}, Volume Ratio: ${setup.volRatio.toFixed(2)}x)
 
 Reply in strict JSON with exactly two keys:
@@ -748,7 +749,7 @@ async function manualTriggerAiForCard(idx) {
   renderCards();
 }
 
-// --- Live Setup Evaluator ---
+// --- Live Setup Evaluator (Uses Identical evaluateCoreStrategy Rules as Backtester) ---
 function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = null) {
   const syncedCandles = triggerCandles.map((c, idx) => {
     if (idx === triggerCandles.length - 1 && exactLivePrice && exactLivePrice > 0) {
@@ -782,6 +783,7 @@ function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = nu
     aiDelta: 0,
     rrMult: snap.rrMult,
     atrMult: snap.atrMult,
+    minTargetPctLabel: snap.minTargetPctLabel,
     checks: snap.checks,
     cmp: exactLivePrice || snap.cmp,
     stopLoss: snap.stopLoss,
@@ -877,7 +879,7 @@ function renderCards() {
 
     const aiDeltaNote = s.aiDelta !== 0
       ? ` (Tech ${s.baseScore}% ${s.aiDelta > 0 ? "+" + s.aiDelta : s.aiDelta}% AI)`
-      : ` (2:1 R:R • Min 8% Profit)`;
+      : ` (2:1 R:R • Min ${s.minTargetPctLabel}% Profit)`;
 
     const bannerText = s.isActionable
       ? (isLongBias ? "▲ GO LONG (SCORE > 75%)" : "▼ GO SHORT (SCORE > 75%)")
@@ -982,7 +984,7 @@ function renderCards() {
             <span class="pct-badge pct-sl">${Number(slPct) > 0 ? "+" + slPct : slPct}%</span>
           </div>
           <div class="level-box">
-            <span class="lbl">TARGET (≥8.0%)</span>
+            <span class="lbl">TARGET (≥${s.minTargetPctLabel}%)</span>
             <strong class="target">${formatMoney(activeTarget)}</strong>
             <span class="pct-badge pct-target">${Number(tgtPct) > 0 ? "+" + tgtPct : tgtPct}%</span>
           </div>
@@ -1224,7 +1226,7 @@ async function runHighProbScreener() {
 
   btn.disabled = true;
   btn.textContent = "Scanning...";
-  status.textContent = "Scanning ADX(≥24)+VWAP / BB(2.2) Snap setups (Min 8% Profit)...";
+  status.textContent = "Scanning ADX(≥22)+VWAP / BB Snap setups (Calibrated 2:1 R:R)...";
 
   await updateUsdInrRate();
 
@@ -1272,7 +1274,7 @@ async function runHighProbScreener() {
   if (currentSetups.length > 0) {
     modeBadge.className = "pill live-ok";
     modeBadge.textContent = `Feed: ${activeFeedSource} (1 USD = ₹${usdToInrRate.toFixed(2)})`;
-    status.textContent = `Scan complete [ADX+VWAP / BB Snap • Min 8% Profit] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
+    status.textContent = `Scan complete [ADX+VWAP / BB Snap • Calibrated 2:1] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
   } else {
     modeBadge.className = "pill live-err";
     modeBadge.textContent = "Feed: Connection Error";
@@ -1291,7 +1293,7 @@ async function runHighProbScreener() {
 
 function exportCSV() {
   if (!currentSetups.length) return;
-  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_Min8Pct_USD"];
+  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_USD"];
   const rows = currentSetups.map(s => [
     s.ticker, s.tfLabel, `"${s.strategy}"`, s.side, s.preferredSide, `${s.score}%`,
     s.cmp.toFixed(2), s.perfectEntry75.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2)
@@ -1299,7 +1301,7 @@ function exportCSV() {
   const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `ADX_VWAP_BBSnap_Min8Pct_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `ADX_VWAP_BBSnap_Calibrated2to1_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
 
