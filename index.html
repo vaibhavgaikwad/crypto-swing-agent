@@ -3,19 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — Market-Adaptive 4-Strategy Crypto Agent & Backtester</title>
+  <title>AlphaPulse Pro — Dual-Strategy Crypto Swing Agent & Backtester</title>
   <link rel="stylesheet" href="crypto.css" />
 </head>
 <body>
+  <!-- Live Toast Notification Banner for >75% Confidence Setups -->
+  <div id="alertToastContainer" style="position:fixed; top:16px; right:16px; z-index:9999; display:flex; flex-direction:column; gap:10px; max-width:360px; width:calc(100% - 32px);"></div>
+
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">Market-Adaptive 4-Strategy Agent</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Market-Adaptive Dual-Strategy Agent</span></h1>
         <p class="subtitle">
-          Auto-Analyzes Live Market Regime on Page Refresh • 4 Quantitative Strategies (30m / 1H / 4H) • Optional Gemini AI Gatekeeper
+          Independent Live & Backtest Strategy Controls • >75% Score Alerts • Exact 75% Entry Level Calculator
         </p>
       </div>
       <div class="header-actions">
+        <button id="alertToggleBtn" class="ai-btn" onclick="toggleScoreAlerts()">🔔 Alerts (>75%): ON</button>
         <button class="secondary" onclick="exportCSV()">Export CSV</button>
         <button id="scanBtn" onclick="runHighProbScreener()">Scan High-Prob Setups</button>
       </div>
@@ -23,12 +27,11 @@
 
     <div class="controls">
       <div class="control-group span-wide">
-        <label>Active Strategy (Auto-Picked on Refresh • Manual Override Anytime)</label>
-        <select id="strategySelect" onchange="onStrategyFilterChange()">
+        <label>Live Scanner Strategy (Independent)</label>
+        <select id="strategySelect" onchange="runHighProbScreener()">
           <option value="CURRENT_HYBRID">1. ADX(≥22)+VWAP / BB Snap (Hybrid)</option>
-          <option value="MACD_EMA_TREND">2. Trend Pullback: MACD + 20/50 EMA (1.60R)</option>
-          <option value="BB_RSI_REVERSION">3. Rubber-Band Snap: BB(2.2) + RSI Extreme (1.10R)</option>
-          <option value="RSI_DIV_RECLAIM">4. RSI Divergence + 20-EMA Reclaim (1.50R)</option>        </select>
+          <option value="RSI_DIV_RECLAIM">2. RSI Divergence + 20-EMA Reclaim (1.50R)</option>
+        </select>
       </div>
       <div class="control-group">
         <label>Pairs & Timeframes</label>
@@ -50,7 +53,7 @@
       <div class="control-group">
         <label>Min Confidence Score</label>
         <select id="strictnessSelect" onchange="runHighProbScreener()">
-          <option value="75" selected>Ultra-Sniper (Score ≥ 75%)</option>
+          <option value="75" selected>Ultra-Sniper (Score > 75%)</option>
           <option value="70">Sniper Mode (Score ≥ 70%)</option>
           <option value="65">Active Mode (Score ≥ 65%)</option>
         </select>
@@ -91,7 +94,7 @@
       <div class="control-group">
         <label>AI Catalyst Mode</label>
         <select id="aiModeSelect" onchange="saveAiPrefs(); renderCards();">
-          <option value="AUTO_HIGH">Auto on High-Prob (≥75%)</option>
+          <option value="AUTO_HIGH">Auto on High-Prob (>75%)</option>
           <option value="MANUAL">Manual ("✨ AI" Button)</option>
           <option value="OFF">Off (Pure Technicals)</option>
         </select>
@@ -118,8 +121,8 @@
     <section class="panel-section">
       <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Strategy Historical Backtester (Compare All 4 Strategies)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Strategy #4 (<strong>Squeeze Breakout + Partial Runner</strong>) takes 50% profit at 1.0R + moves stop to breakeven, then trails 50% to 2.2R.</p>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Strategy Historical Backtester (Compare Both Strategies)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Select either strategy independently below without changing your Live Scanner strategy above.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -128,12 +131,10 @@
 
       <div class="bt-controls">
         <div class="control-group span-wide">
-          <label>Backtest Strategy</label>
-          <select id="btStrategySelect" onchange="syncTopStrategyFromBacktest()">
+          <label>Backtest Strategy (Independent)</label>
+          <select id="btStrategySelect">
             <option value="CURRENT_HYBRID">1. ADX(≥22)+VWAP / BB Snap (Hybrid)</option>
-            <option value="MACD_EMA_TREND">2. Trend Pullback: MACD + 20/50 EMA (1.60R)</option>
-            <option value="BB_RSI_REVERSION">3. Rubber-Band Snap: BB(2.2) + RSI Extreme (1.10R)</option>
-            <option value="RSI_DIV_RECLAIM">4. RSI Divergence + 20-EMA Reclaim (1.50R)</option>
+            <option value="RSI_DIV_RECLAIM">2. RSI Divergence + 20-EMA Reclaim (1.50R)</option>
           </select>
         </div>
         <div class="control-group">
@@ -187,7 +188,7 @@
       </div>
 
       <div id="btStatusText" style="font-size: 0.82rem; color: var(--muted); margin-bottom: 12px;">
-        Choose one of the 4 strategies above and click <strong>▶ Run Historical Backtest</strong> to compare results.
+        Choose a strategy above and click <strong>▶ Run Historical Backtest</strong> to compare results.
       </div>
 
       <div id="btStatsRow" class="stats-row"></div>
