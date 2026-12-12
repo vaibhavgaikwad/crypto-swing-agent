@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — Multi-Strategy Crypto Swing Agent & Backtester</title>
-  <link rel="stylesheet" href="crypto.css?v=3" />
+  <title>AlphaPulse Pro — ADX(≥22)+VWAP / BB Snap (2:1 R:R • Min 5% Profit)</title>
+  <link rel="stylesheet" href="crypto.css?v=4" />
 </head>
 <body>
   <!-- Live Toast Notification Banner for >75% Confidence Setups -->
@@ -13,9 +13,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">Multi-Strategy Live Scanner & Backtester</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">ADX(≥22)+VWAP / BB Snap • 2:1 R:R (Min 5% Profit)</span></h1>
         <p class="subtitle">
-          Multi-Select Live Strategies • Simultaneous >75% Notifications • Exact 75% Entry Level Calculator
+          Single Focused Strategy • Min +5.0% Profit Target • Strict 2:1 Profit-to-Loss Ratio • >75% Alerts
         </p>
       </div>
       <div class="header-actions">
@@ -26,19 +26,6 @@
     </header>
 
     <div class="controls">
-      <div class="control-group span-wide">
-        <label>Live Scanner Strategies (Multi-Select for Alerts)</label>
-        <div class="strategy-multi-box">
-          <label class="strat-check-pill">
-            <input type="checkbox" id="chkStratHybrid" value="CURRENT_HYBRID" checked onchange="onLiveStrategyCheckboxChange(this)" />
-            <span>1. ADX(≥22)+VWAP / BB Snap</span>
-          </label>
-          <label class="strat-check-pill">
-            <input type="checkbox" id="chkStratRsiDiv" value="RSI_DIV_RECLAIM" checked onchange="onLiveStrategyCheckboxChange(this)" />
-            <span>2. RSI Divergence + 20-EMA (1.50R)</span>
-          </label>
-        </div>
-      </div>
       <div class="control-group">
         <label>Pairs & Timeframes</label>
         <select id="scopeSelect" onchange="runHighProbScreener()">
@@ -78,7 +65,7 @@
       <div class="control-group">
         <label>Currency</label>
         <select id="currencySelect" onchange="renderCards(); renderHistory(); renderBacktestResults();">
-          <option value="USDT">USDT (\$)</option>
+          <option value="USDT">USDT ($)</option>
           <option value="INR">INR (₹)</option>
         </select>
       </div>
@@ -114,7 +101,7 @@
     <div class="status-bar">
       <span id="statusText">Loading live market data...</span>
       <div class="status-pills">
-        <span id="regimeBadge" class="pill ai-ok">Regime: Analyzing...</span>
+        <span id="regimeBadge" class="pill ai-ok">Strategy: ADX(≥22)+VWAP / BB Snap (2:1)</span>
         <span id="countdownBadge" class="timer-pill">Auto-refresh: Off</span>
         <span id="aiStatusBadge" class="pill ai-warn">AI: No Key (Technical Mode)</span>
         <span id="modeBadge" class="pill live-ok">Feed: Initializing...</span>
@@ -127,8 +114,8 @@
     <section class="panel-section">
       <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Strategy Historical Backtester (Compare Both Strategies)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Select either strategy independently below to test historical win rate and net profit.</p>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — ADX(≥22)+VWAP / BB Snap (2:1 R:R • Min 5% Profit)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Tests the exact 2:1 profit-to-loss rules with a minimum 5.0% target across 1,000 real perpetual candles.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -136,13 +123,6 @@
       </div>
 
       <div class="bt-controls">
-        <div class="control-group span-wide">
-          <label>Backtest Strategy (Independent)</label>
-          <select id="btStrategySelect">
-            <option value="CURRENT_HYBRID">1. ADX(≥22)+VWAP / BB Snap (Hybrid)</option>
-            <option value="RSI_DIV_RECLAIM">2. RSI Divergence + 20-EMA Reclaim (1.50R)</option>
-          </select>
-        </div>
         <div class="control-group">
           <label>Backtest Pair</label>
           <select id="btSymbolSelect">
@@ -179,8 +159,8 @@
         <div class="control-group">
           <label>Breakeven Trail</label>
           <select id="btBreakevenSelect">
-            <option value="ON" selected>Auto-Lock BE (Strategy Calibrated)</option>
-            <option value="OFF">Off (Fixed SL/TP)</option>
+            <option value="ON" selected>Auto-Lock BE at +1.0R (+2.5%)</option>
+            <option value="OFF">Off (Fixed 2:1 SL/TP)</option>
           </select>
         </div>
         <div class="control-group">
@@ -194,7 +174,7 @@
       </div>
 
       <div id="btStatusText" style="font-size: 0.82rem; color: var(--muted); margin-bottom: 12px;">
-        Choose a strategy above and click <strong>▶ Run Historical Backtest</strong> to compare results.
+        Click <strong>▶ Run Historical Backtest</strong> to verify 2:1 R:R (Min 5% profit) performance.
       </div>
 
       <div id="btStatsRow" class="stats-row"></div>
@@ -212,7 +192,7 @@
               <th>Target</th>
               <th>Outcome</th>
               <th>Trade P&L (%)</th>
-              <th>Equity (\$)</th>
+              <th>Equity ($)</th>
             </tr>
           </thead>
           <tbody id="btTradesBody"></tbody>
@@ -245,7 +225,6 @@
               </th>
               <th>Date & Time</th>
               <th>Pair (TF)</th>
-              <th>Strategy</th>
               <th>Signal</th>
               <th>Confidence (%)</th>
               <th>Entry</th>
@@ -262,7 +241,7 @@
     </section>
   </div>
 
-  <script src="strategies.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="strategies.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
