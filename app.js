@@ -1,5 +1,5 @@
 // ============================================================================
-// app.js — Multi-Exchange Live Feed, >75% Score Alerts, Perfect Entry & Backtester
+// app.js — Delta Exchange India Live Price Sync, >75% Alerts & Backtester
 // ============================================================================
 
 const STORAGE_KEY = "alphapulse_pro_crypto_history_v2";
@@ -15,8 +15,9 @@ let activeFeedSource = "Connecting...";
 let currentSetups = [];
 let lastBacktestData = null;
 const candleCache = {};
+const liveTickerCache = {}; // Stores exact live perpetual price from Delta Exchange India / Bybit Linear
 const aiVerdictCache = {};
-const notifiedAlertCooldown = {}; // Prevents duplicate alert spam for 15 mins per symbol+tf+side
+const notifiedAlertCooldown = {};
 const selectedIds = new Set();
 
 let alertsEnabled = true;
@@ -27,30 +28,30 @@ let countdownTimerId = null;
 
 const PAIRS_CONFIG = {
   BTC_ETH_ALL: [
-    { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing" },
-    { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing" }
   ],
   BTC_ETH_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" }
   ],
   MAJORS_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "SOLUSDT", ticker: "SOL/USDT", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "BNBUSDT", ticker: "BNB/USDT", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "XRPUSDT", ticker: "XRP/USDT", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday" }
   ],
   MAJORS_4H: [
-    { symbol: "BTCUSDT", ticker: "BTC/USDT", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USDT", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "SOLUSDT", ticker: "SOL/USDT", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "BNBUSDT", ticker: "BNB/USDT", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "XRPUSDT", ticker: "XRP/USDT", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing" }
   ]
 };
 
@@ -92,7 +93,6 @@ function showVisualAlertToast(setup) {
     padding: 12px 14px;
     color: #f1f5f9;
     font-size: 0.84rem;
-    animation: fadeIn 0.25s ease;
   `;
   toast.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
@@ -117,7 +117,7 @@ function triggerHighConfidenceNotification(setup) {
 
   const alertKey = `${setup.strategyId}_${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
   const lastSent = notifiedAlertCooldown[alertKey] || 0;
-  if (Date.now() - lastSent < 900000) return; // 15-minute cooldown per pair/TF
+  if (Date.now() - lastSent < 900000) return;
   notifiedAlertCooldown[alertKey] = Date.now();
 
   playAlertChime();
@@ -290,7 +290,49 @@ async function updateUsdInrRate() {
   } catch {}
 }
 
-// --- Multi-Exchange Public Candle Fetcher (Bybit -> Binance Vision -> CryptoCompare) ---
+// --- Live Perpetual Ticker Sync (Matches Delta Exchange India & Shark Exchange) ---
+async function fetchDeltaIndiaLivePrice(symbol) {
+  if (liveTickerCache[symbol] && Date.now() - liveTickerCache[symbol].fetchedAt < 2500) {
+    return liveTickerCache[symbol].price;
+  }
+
+  // Delta Exchange India perpetual symbol format: BTCUSD, ETHUSD, SOLUSD, etc.
+  const deltaSymbol = symbol.replace("USDT", "USD");
+
+  // 1. Primary: Delta Exchange India Public Ticker API (Exact mark/close price on Delta India)
+  try {
+    const res = await fetchWithTimeout(`https://api.india.delta.exchange/v2/tickers/${deltaSymbol}`, 4500);
+    if (res.ok) {
+      const json = await res.json();
+      const result = json?.result;
+      const livePx = Number(result?.close || result?.mark_price || result?.spot_price);
+      if (livePx > 0) {
+        activeFeedSource = "Delta India Live";
+        liveTickerCache[symbol] = { fetchedAt: Date.now(), price: livePx };
+        return livePx;
+      }
+    }
+  } catch {}
+
+  // 2. Fallback: Bybit Linear Perpetual Ticker (Matches perpetual futures pricing vs spot)
+  try {
+    const res = await fetchWithTimeout(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${symbol}`, 4500);
+    if (res.ok) {
+      const json = await res.json();
+      const item = json?.result?.list?.[0];
+      const livePx = Number(item?.lastPrice || item?.markPrice);
+      if (livePx > 0) {
+        activeFeedSource = "Perpetual Live";
+        liveTickerCache[symbol] = { fetchedAt: Date.now(), price: livePx };
+        return livePx;
+      }
+    }
+  } catch {}
+
+  return null;
+}
+
+// --- Multi-Exchange Public Candle Fetcher (Perpetuals First so CMP matches Delta/Shark) ---
 async function fetchWithTimeout(url, ms = 7000) {
   const ctrl = new AbortController();
   const id = setTimeout(() => ctrl.abort(), ms);
@@ -314,11 +356,41 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   const intervalMsMap = { "30m": 1800000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
   const barMs = intervalMsMap[interval] || 3600000;
 
-  // 1. Bybit V5 Public Spot API
+  // 1. Delta Exchange India Public History Candles (Exact match to Delta Exchange India charts)
+  try {
+    const deltaSymbol = symbol.replace("USDT", "USD");
+    const resSecMap = { "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400 };
+    const stepSec = resSecMap[interval] || 3600;
+    const endSec = Math.floor(Date.now() / 1000);
+    const startSec = endSec - (limit * stepSec);
+    const deltaUrl = `https://api.india.delta.exchange/v2/history/candles?resolution=${interval}&symbol=${deltaSymbol}&start=${startSec}&end=${endSec}`;
+    const res = await fetchWithTimeout(deltaUrl, 6500);
+    if (res.ok) {
+      const json = await res.json();
+      const list = json?.result;
+      if (Array.isArray(list) && list.length >= 55) {
+        const sorted = list.slice().sort((a, b) => Number(a.time) - Number(b.time));
+        const candles = sorted.map(k => ({
+          openTime: Number(k.time) * 1000,
+          open: Number(k.open),
+          high: Number(k.high),
+          low: Number(k.low),
+          close: Number(k.close),
+          volume: Number(k.volume || 1),
+          closeTime: (Number(k.time) * 1000) + barMs - 1
+        }));
+        activeFeedSource = "Delta India Live";
+        candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
+        return candles;
+      }
+    }
+  } catch {}
+
+  // 2. Bybit V5 Linear Perpetual Klines (Matches Perpetual Futures pricing, not Spot)
   try {
     const bybitIntervalMap = { "30m": "30", "1h": "60", "4h": "240", "1d": "D" };
     const bInt = bybitIntervalMap[interval] || "60";
-    const bybitUrl = `https://api.bybit.com/v5/market/kline?category=spot&symbol=${symbol}&interval=${bInt}&limit=${Math.min(1000, limit)}`;
+    const bybitUrl = `https://api.bybit.com/v5/market/kline?category=linear&symbol=${symbol}&interval=${bInt}&limit=${Math.min(1000, limit)}`;
     const res = await fetchWithTimeout(bybitUrl, 6500);
     if (res.ok) {
       const json = await res.json();
@@ -333,14 +405,14 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
           volume: Number(k[5]),
           closeTime: Number(k[0]) + barMs - 1
         }));
-        activeFeedSource = "Bybit Live";
+        activeFeedSource = "Perpetual Live";
         candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
         return candles;
       }
     }
   } catch {}
 
-  // 2. Binance Data Vision & Standard Endpoints
+  // 3. Binance Data Vision & Standard Endpoints
   const binanceUrls = [
     `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
     `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
@@ -367,38 +439,6 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
       }
     } catch {}
   }
-
-  // 3. CryptoCompare Public API Fallback
-  try {
-    const fsym = symbol.replace("USDT", "");
-    const ccConfig = {
-      "30m": { endpoint: "histominute", aggregate: 30 },
-      "1h": { endpoint: "histohour", aggregate: 1 },
-      "4h": { endpoint: "histohour", aggregate: 4 },
-      "1d": { endpoint: "histoday", aggregate: 1 }
-    }[interval] || { endpoint: "histohour", aggregate: 1 };
-
-    const ccUrl = `https://min-api.cryptocompare.com/data/v2/${ccConfig.endpoint}?fsym=${fsym}&tsym=USD&limit=${Math.min(1000, limit)}&aggregate=${ccConfig.aggregate}`;
-    const res = await fetchWithTimeout(ccUrl, 6500);
-    if (res.ok) {
-      const json = await res.json();
-      const rows = json?.Data?.Data;
-      if (Array.isArray(rows) && rows.length >= 55) {
-        const candles = rows.map(k => ({
-          openTime: Number(k.time) * 1000,
-          open: Number(k.open),
-          high: Number(k.high),
-          low: Number(k.low),
-          close: Number(k.close),
-          volume: Number(k.volumefrom || 1),
-          closeTime: (Number(k.time) * 1000) + barMs - 1
-        }));
-        activeFeedSource = "CryptoCompare Live";
-        candleCache[cacheKey] = { fetchedAt: Date.now(), data: candles };
-        return candles;
-      }
-    }
-  } catch {}
 
   throw new Error(`All public market feeds unreachable for ${symbol} ${interval}`);
 }
@@ -661,7 +701,6 @@ function applyAiScoreAdjustment(setup) {
   const adjusted = Math.max(0, Math.min(100, setup.baseScore + aiDelta));
   setup.score = adjusted;
   setup.aiDelta = aiDelta;
-  // Actionable strictly when score > 75% (or >= minScore if user lowers filter to 70/65)
   const effectiveMin = minScore === 75 ? 76 : minScore;
   setup.isActionable = adjusted >= effectiveMin && setup.aiAnalysis?.verdict !== "VETO";
   setup.side = setup.isActionable ? setup.preferredSide : "WAIT";
@@ -763,10 +802,23 @@ async function manualTriggerAiForCard(idx) {
 }
 
 // --- Live Setup Evaluator ---
-function evaluateLiveCard(cfg, triggerCandles, dailyCandles) {
+function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = null) {
+  // Inject exact live Delta Exchange India perpetual price into the active candle before scoring
+  const syncedCandles = triggerCandles.map((c, idx) => {
+    if (idx === triggerCandles.length - 1 && exactLivePrice && exactLivePrice > 0) {
+      return {
+        ...c,
+        close: exactLivePrice,
+        high: Math.max(c.high, exactLivePrice),
+        low: Math.min(c.low, exactLivePrice)
+      };
+    }
+    return c;
+  });
+
   const strategyId = document.getElementById("strategySelect").value;
-  const snap = evaluateSelectedStrategy(strategyId, triggerCandles, dailyCandles, cfg.triggerTf);
-  const closes = triggerCandles.map(c => c.close);
+  const snap = evaluateSelectedStrategy(strategyId, syncedCandles, dailyCandles, cfg.triggerTf);
+  const closes = syncedCandles.map(c => c.close);
 
   const cacheKey = `${strategyId}_${cfg.symbol}_${cfg.triggerTf}_${snap.preferredSide}`;
   const setup = {
@@ -787,7 +839,7 @@ function evaluateLiveCard(cfg, triggerCandles, dailyCandles) {
     atrMult: snap.atrMult,
     beTriggerR: snap.beTriggerR,
     checks: snap.checks,
-    cmp: snap.cmp,
+    cmp: exactLivePrice || snap.cmp,
     stopLoss: snap.stopLoss,
     targetPrice: snap.targetPrice,
     perfectEntry75: snap.perfectEntry75,
@@ -942,7 +994,6 @@ function renderCards() {
           </div>
         </div>
 
-        <!-- EXACT PERFECT ENTRY @ 75%+ CALLOUT BOX -->
         <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.38); border-radius: 8px; padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
           <div>
             <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: #7dd3fc; font-weight: 700;">
@@ -1124,8 +1175,9 @@ async function evaluateHistoryOutcomes() {
       continue;
     }
 
+    const livePx = await fetchDeltaIndiaLivePrice(item.symbol);
     const latestCandle = candles[candles.length - 1];
-    item.latestPrice = latestCandle.close;
+    item.latestPrice = livePx || latestCandle.close;
 
     if (item.status === "OPEN") {
       const sinceEntry = candles.filter(c => c.closeTime >= item.timestamp);
@@ -1229,7 +1281,7 @@ async function runHighProbScreener() {
 
   btn.disabled = true;
   btn.textContent = "Scanning...";
-  status.textContent = "Fetching live market candles...";
+  status.textContent = "Fetching live Delta India perpetual prices & candles...";
 
   await updateUsdInrRate();
 
@@ -1237,18 +1289,18 @@ async function runHighProbScreener() {
   let lastErrorMsg = "";
   for (const cfg of configs) {
     try {
-      const [triggerCandles, dailyCandles] = await Promise.all([
+      const [triggerCandles, dailyCandles, exactLivePrice] = await Promise.all([
         fetchBinanceCandles(cfg.symbol, cfg.triggerTf, 120),
-        fetchBinanceCandles(cfg.symbol, "1d", 120)
+        fetchBinanceCandles(cfg.symbol, "1d", 120),
+        fetchDeltaIndiaLivePrice(cfg.symbol)
       ]);
-      const setup = evaluateLiveCard(cfg, triggerCandles, dailyCandles);
+      const setup = evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice);
 
       if (hasApiKey && aiMode === "AUTO_HIGH" && setup.score > 75 && !aiQuotaExhausted) {
         setup.aiAnalysis = await runGeminiCatalystCheck(setup, false);
         applyAiScoreAdjustment(setup);
       }
 
-      // Trigger browser, audio, and toast alert whenever Confidence Score > 75%
       if (setup.score > 75) {
         triggerHighConfidenceNotification(setup);
       }
@@ -1296,7 +1348,7 @@ async function runHighProbScreener() {
 
 function exportCSV() {
   if (!currentSetups.length) return;
-  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USDT", "Perfect_Entry_75_USDT", "Stop_Loss_USDT", "Target_USDT"];
+  const headers = ["Pair", "Timeframe", "Strategy", "Signal", "Trend_Bias", "Confidence_Score", "CMP_USD", "Perfect_Entry_75_USD", "Stop_Loss_USD", "Target_USD"];
   const rows = currentSetups.map(s => [
     s.ticker, s.tfLabel, `"${s.strategy}"`, s.side, s.preferredSide, `${s.score}%`,
     s.cmp.toFixed(2), s.perfectEntry75.toFixed(2), s.stopLoss.toFixed(2), s.targetPrice.toFixed(2)
@@ -1304,7 +1356,7 @@ function exportCSV() {
   const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `Crypto_DualStrategy_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `DeltaSynced_Crypto_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
 
