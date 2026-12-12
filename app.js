@@ -1,10 +1,11 @@
 // ============================================================================
-// app.js — Delta Exchange India Live Price Sync, >75% Alerts & Backtester
+// app.js — Multi-Strategy Live Scanner, Delta India Sync, >75% Alerts & Backtester
 // ============================================================================
 
 const STORAGE_KEY = "alphapulse_pro_crypto_history_v2";
 const REFRESH_PREF_KEY = "alphapulse_refresh_interval_v2";
 const ALERTS_PREF_KEY = "alphapulse_score_alerts_enabled_v1";
+const MULTI_STRAT_PREF_KEY = "alphapulse_live_strategies_v1";
 const AI_KEY_PREF = "alphapulse_gemini_api_key_v1";
 const AI_MODE_PREF = "alphapulse_gemini_mode_v1";
 const MAX_HISTORY_ITEMS = 20;
@@ -15,7 +16,7 @@ let activeFeedSource = "Connecting...";
 let currentSetups = [];
 let lastBacktestData = null;
 const candleCache = {};
-const liveTickerCache = {}; // Stores exact live perpetual price from Delta Exchange India / Bybit Linear
+const liveTickerCache = {};
 const aiVerdictCache = {};
 const notifiedAlertCooldown = {};
 const selectedIds = new Set();
@@ -54,6 +55,25 @@ const PAIRS_CONFIG = {
     { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing" }
   ]
 };
+
+// --- Multi-Select Strategy Helpers ---
+function getSelectedLiveStrategies() {
+  const checked = [];
+  if (document.getElementById("chkStratHybrid")?.checked) checked.push("CURRENT_HYBRID");
+  if (document.getElementById("chkStratRsiDiv")?.checked) checked.push("RSI_DIV_RECLAIM");
+  return checked.length ? checked : ["CURRENT_HYBRID"];
+}
+
+function onLiveStrategyCheckboxChange(changedEl) {
+  const selected = getSelectedLiveStrategies();
+  // Prevent unchecking both boxes so at least 1 strategy stays active
+  if (!document.getElementById("chkStratHybrid").checked && !document.getElementById("chkStratRsiDiv").checked) {
+    changedEl.checked = true;
+    return;
+  }
+  localStorage.setItem(MULTI_STRAT_PREF_KEY, JSON.stringify(selected));
+  runHighProbScreener();
+}
 
 // --- Notification & Audio Alert Engine (Triggers when Confidence Score > 75%) ---
 function playAlertChime() {
@@ -99,6 +119,9 @@ function showVisualAlertToast(setup) {
       <strong style="color:${accentColor}; font-size:0.9rem;">🔔 ${setup.ticker} (${setup.interval.toUpperCase()}) • ${setup.score}%</strong>
       <button onclick="this.parentElement.parentElement.remove()" style="background:transparent; color:#94a3b8; border:none; min-height:auto; padding:0 4px; font-size:1rem;">✕</button>
     </div>
+    <div style="font-size:0.75rem; color:#c4b5fd; margin-bottom:4px; font-weight:600;">
+      Strategy: ${setup.strategyShort}
+    </div>
     <div style="margin-bottom:4px;">
       <strong>${isLong ? "▲ GO LONG" : "▼ GO SHORT"}</strong> • Entry: <strong style="color:#38bdf8;">${formatMoney(setup.cmp)}</strong>
     </div>
@@ -109,7 +132,7 @@ function showVisualAlertToast(setup) {
   container.prepend(toast);
   setTimeout(() => {
     if (toast.parentElement) toast.remove();
-  }, 12000);
+  }, 14000);
 }
 
 function triggerHighConfidenceNotification(setup) {
@@ -125,7 +148,7 @@ function triggerHighConfidenceNotification(setup) {
 
   if ("Notification" in window && Notification.permission === "granted") {
     const dir = setup.preferredSide === "LONG" ? "▲ LONG" : "▼ SHORT";
-    new Notification(`AlphaPulse Alert: ${setup.ticker} (${setup.score}%)`, {
+    new Notification(`[${setup.strategyShort}] ${setup.ticker} (${setup.score}%)`, {
       body: `${dir} on ${setup.interval.toUpperCase()} | Entry: ${formatMoney(setup.cmp)} | SL: ${formatMoney(setup.stopLoss)} | Target: ${formatMoney(setup.targetPrice)}`
     });
   }
@@ -170,6 +193,18 @@ function loadPrefs() {
   const savedRefresh = localStorage.getItem(REFRESH_PREF_KEY);
   document.getElementById("refreshIntervalSelect").value = savedRefresh !== null ? savedRefresh : "0";
 
+  try {
+    const savedStrats = JSON.parse(localStorage.getItem(MULTI_STRAT_PREF_KEY) || "null");
+    if (Array.isArray(savedStrats) && savedStrats.length > 0) {
+      document.getElementById("chkStratHybrid").checked = savedStrats.includes("CURRENT_HYBRID");
+      document.getElementById("chkStratRsiDiv").checked = savedStrats.includes("RSI_DIV_RECLAIM");
+    } else {
+      // Default: both strategies checked so user receives alerts for both
+      document.getElementById("chkStratHybrid").checked = true;
+      document.getElementById("chkStratRsiDiv").checked = true;
+    }
+  } catch {}
+
   const savedAlerts = localStorage.getItem(ALERTS_PREF_KEY);
   alertsEnabled = savedAlerts === null ? true : savedAlerts === "1";
   updateAlertButtonUI();
@@ -183,7 +218,7 @@ function loadPrefs() {
   updateAiStatusBadge();
 }
 
-// Runs ONLY once when the page loads / browser refreshes
+// Runs once when page loads / refreshes to display market regime & set backtester default
 async function autoSelectBestStrategyOnPageRefresh() {
   const regimeBadge = document.getElementById("regimeBadge");
   try {
@@ -195,13 +230,11 @@ async function autoSelectBestStrategyOnPageRefresh() {
     ]);
 
     const rec = recommendBestStrategyForMarket(btc4h, eth4h, btc1d, eth1d);
-    document.getElementById("strategySelect").value = rec.strategyId;
     document.getElementById("btStrategySelect").value = rec.strategyId;
     regimeBadge.textContent = `Market: ${rec.regimeLabel}`;
   } catch {
-    document.getElementById("strategySelect").value = "CURRENT_HYBRID";
     document.getElementById("btStrategySelect").value = "CURRENT_HYBRID";
-    regimeBadge.textContent = "Market: Hybrid Default";
+    regimeBadge.textContent = "Market: Both Strategies Active";
   }
 }
 
@@ -296,10 +329,8 @@ async function fetchDeltaIndiaLivePrice(symbol) {
     return liveTickerCache[symbol].price;
   }
 
-  // Delta Exchange India perpetual symbol format: BTCUSD, ETHUSD, SOLUSD, etc.
   const deltaSymbol = symbol.replace("USDT", "USD");
 
-  // 1. Primary: Delta Exchange India Public Ticker API (Exact mark/close price on Delta India)
   try {
     const res = await fetchWithTimeout(`https://api.india.delta.exchange/v2/tickers/${deltaSymbol}`, 4500);
     if (res.ok) {
@@ -314,7 +345,6 @@ async function fetchDeltaIndiaLivePrice(symbol) {
     }
   } catch {}
 
-  // 2. Fallback: Bybit Linear Perpetual Ticker (Matches perpetual futures pricing vs spot)
   try {
     const res = await fetchWithTimeout(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${symbol}`, 4500);
     if (res.ok) {
@@ -332,7 +362,7 @@ async function fetchDeltaIndiaLivePrice(symbol) {
   return null;
 }
 
-// --- Multi-Exchange Public Candle Fetcher (Perpetuals First so CMP matches Delta/Shark) ---
+// --- Multi-Exchange Public Candle Fetcher ---
 async function fetchWithTimeout(url, ms = 7000) {
   const ctrl = new AbortController();
   const id = setTimeout(() => ctrl.abort(), ms);
@@ -356,7 +386,6 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
   const intervalMsMap = { "30m": 1800000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
   const barMs = intervalMsMap[interval] || 3600000;
 
-  // 1. Delta Exchange India Public History Candles (Exact match to Delta Exchange India charts)
   try {
     const deltaSymbol = symbol.replace("USDT", "USD");
     const resSecMap = { "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400 };
@@ -386,7 +415,6 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
     }
   } catch {}
 
-  // 2. Bybit V5 Linear Perpetual Klines (Matches Perpetual Futures pricing, not Spot)
   try {
     const bybitIntervalMap = { "30m": "30", "1h": "60", "4h": "240", "1d": "D" };
     const bInt = bybitIntervalMap[interval] || "60";
@@ -412,7 +440,6 @@ async function fetchBinanceCandles(symbol, interval = "4h", limit = 120) {
     }
   } catch {}
 
-  // 3. Binance Data Vision & Standard Endpoints
   const binanceUrls = [
     `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
     `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
@@ -801,9 +828,8 @@ async function manualTriggerAiForCard(idx) {
   renderCards();
 }
 
-// --- Live Setup Evaluator ---
-function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = null) {
-  // Inject exact live Delta Exchange India perpetual price into the active candle before scoring
+// --- Live Setup Evaluator (Evaluates a Specific Strategy for a Pair/Timeframe) ---
+function evaluateLiveCardForStrategy(strategyId, cfg, triggerCandles, dailyCandles, exactLivePrice = null) {
   const syncedCandles = triggerCandles.map((c, idx) => {
     if (idx === triggerCandles.length - 1 && exactLivePrice && exactLivePrice > 0) {
       return {
@@ -816,7 +842,6 @@ function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = nu
     return c;
   });
 
-  const strategyId = document.getElementById("strategySelect").value;
   const snap = evaluateSelectedStrategy(strategyId, syncedCandles, dailyCandles, cfg.triggerTf);
   const closes = syncedCandles.map(c => c.close);
 
@@ -972,7 +997,7 @@ function renderCards() {
               <span class="dir-pill ${dirClass}">${s.side}</span>
               <span class="cmp-tag">CMP: ${formatMoney(s.cmp)}</span>
             </div>
-            <div class="sector">${s.name} • <strong>${s.tfLabel}</strong></div>
+            <div class="sector">${s.name} • <strong>${s.tfLabel}</strong> • <span class="strat-tag">${s.strategyShort}</span></div>
           </div>
           <div class="card-actions">
             <button class="ai-btn small" onclick="manualTriggerAiForCard(${originalIdx})" title="Run Gemini AI News Check">✨ AI</button>
@@ -1114,8 +1139,12 @@ function addSetupToHistory(setup) {
   const history = loadHistory();
   const sideToLog = setup.side === "WAIT" ? setup.preferredSide : setup.side;
 
+  // Prevent duplicate open entry for the same symbol + timeframe + strategy
   const alreadyOpen = history.find(
-    h => h.symbol === setup.symbol && h.interval === setup.interval && h.status === "OPEN"
+    h => h.symbol === setup.symbol &&
+         h.interval === setup.interval &&
+         (h.strategyId || "CURRENT_HYBRID") === setup.strategyId &&
+         h.status === "OPEN"
   );
   if (alreadyOpen) return;
 
@@ -1124,10 +1153,11 @@ function addSetupToHistory(setup) {
   const targetPx = setup.score > 75 ? setup.targetPrice : setup.perfectTarget75;
 
   const record = {
-    id: `${setup.symbol}_${setup.interval}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id: `${setup.strategyId}_${setup.symbol}_${setup.interval}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     timestamp: Date.now(),
     dateStr: new Date().toLocaleDateString("en-IN"),
     timeStr: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+    strategyId: setup.strategyId,
     symbol: setup.symbol,
     ticker: setup.ticker,
     interval: setup.interval,
@@ -1246,7 +1276,7 @@ function renderHistory() {
         </td>
         <td>${item.dateStr} <span style="color:var(--muted);font-size:0.78rem;">${item.timeStr}</span></td>
         <td><strong>${item.ticker}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${item.tfLabel})</span></td>
-        <td style="color:var(--muted);font-size:0.78rem;">${item.strategyShort || "ADX+VWAP"}</td>
+        <td style="color:#c4b5fd;font-size:0.78rem;font-weight:600;">${item.strategyShort || "ADX+VWAP"}</td>
         <td><span class="dir-pill ${item.side === "SHORT" ? "dir-short" : "dir-long"}">${item.side === "SHORT" ? "▼ SHORT" : "▲ LONG"}</span></td>
         <td><span class="table-score-pill ${scorePillClass}">${itemScore}%</span></td>
         <td style="color:var(--accent);">${formatMoney(item.entryPrice)}</td>
@@ -1273,7 +1303,7 @@ async function runHighProbScreener() {
   const status = document.getElementById("statusText");
   const modeBadge = document.getElementById("modeBadge");
   const scope = document.getElementById("scopeSelect").value;
-  const strategyId = document.getElementById("strategySelect").value;
+  const selectedStrategies = getSelectedLiveStrategies();
   const aiMode = document.getElementById("aiModeSelect").value;
   const hasApiKey = Boolean(document.getElementById("geminiKeyInput").value.trim());
   const autoLog = document.getElementById("autoLogSelect").value === "AUTO";
@@ -1281,7 +1311,7 @@ async function runHighProbScreener() {
 
   btn.disabled = true;
   btn.textContent = "Scanning...";
-  status.textContent = "Fetching live Delta India perpetual prices & candles...";
+  status.textContent = `Scanning ${selectedStrategies.length} selected strateg${selectedStrategies.length > 1 ? "ies" : "y"} across live perpetuals...`;
 
   await updateUsdInrRate();
 
@@ -1294,18 +1324,22 @@ async function runHighProbScreener() {
         fetchBinanceCandles(cfg.symbol, "1d", 120),
         fetchDeltaIndiaLivePrice(cfg.symbol)
       ]);
-      const setup = evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice);
 
-      if (hasApiKey && aiMode === "AUTO_HIGH" && setup.score > 75 && !aiQuotaExhausted) {
-        setup.aiAnalysis = await runGeminiCatalystCheck(setup, false);
-        applyAiScoreAdjustment(setup);
+      // Evaluate every selected strategy on this pair/timeframe
+      for (const strategyId of selectedStrategies) {
+        const setup = evaluateLiveCardForStrategy(strategyId, cfg, triggerCandles, dailyCandles, exactLivePrice);
+
+        if (hasApiKey && aiMode === "AUTO_HIGH" && setup.score > 75 && !aiQuotaExhausted) {
+          setup.aiAnalysis = await runGeminiCatalystCheck(setup, false);
+          applyAiScoreAdjustment(setup);
+        }
+
+        if (setup.score > 75) {
+          triggerHighConfidenceNotification(setup);
+        }
+
+        results.push(setup);
       }
-
-      if (setup.score > 75) {
-        triggerHighConfidenceNotification(setup);
-      }
-
-      results.push(setup);
     } catch (err) {
       lastErrorMsg = err.message;
       console.error(err);
@@ -1325,11 +1359,11 @@ async function runHighProbScreener() {
   await evaluateHistoryOutcomes();
 
   const validCount = currentSetups.filter(s => s.isActionable).length;
-  const stratName = STRATEGY_CATALOG[strategyId]?.shortName || strategyId;
+  const activeStratNames = selectedStrategies.map(id => STRATEGY_CATALOG[id]?.shortName || id).join(" + ");
   if (currentSetups.length > 0) {
     modeBadge.className = "pill live-ok";
     modeBadge.textContent = `Feed: ${activeFeedSource} (1 USD = ₹${usdToInrRate.toFixed(2)})`;
-    status.textContent = `Scan complete [${stratName}] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
+    status.textContent = `Scan complete [${activeStratNames}] • ${validCount} alert setup(s) > 75% (${new Date().toLocaleTimeString()})`;
   } else {
     modeBadge.className = "pill live-err";
     modeBadge.textContent = "Feed: Connection Error";
@@ -1356,7 +1390,7 @@ function exportCSV() {
   const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `DeltaSynced_Crypto_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `Crypto_MultiStrategy_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
 
