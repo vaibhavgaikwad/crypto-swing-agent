@@ -1,11 +1,11 @@
 // ============================================================================
-// strategies.js — ADX(>=22)+VWAP / BB Snap (Min 8% Profit • >=75% Win Rate Calibration)
+// strategies.js — Timeframe-Calibrated ADX(>=22)+VWAP / BB Snap (Strict 2:1 R:R)
 // ============================================================================
 
 const STRATEGY_INFO = {
   id: "CURRENT_HYBRID",
   shortName: "ADX(≥22)+VWAP / BB Snap",
-  label: "ADX(≥22)+VWAP / BB Snap (Min 8% Profit • ≥75% Win Target)"
+  label: "ADX(≥22)+VWAP / BB Snap (Timeframe-Calibrated 2:1 R:R)"
 };
 
 // --- Technical Indicator Math Helpers ---
@@ -105,15 +105,20 @@ function calcATR(candles, period = 14) {
   return recent.reduce((a, b) => a + b, 0) / period;
 }
 
-// --- Helper: Enforce Minimum 8.0% Profit Target + Wide Wick-Protected Stop (High Win Rate) ---
-function computeMin8PctHighWinLevels(entryPrice, side, atr14, atrMult) {
-  const MIN_TARGET_PCT = 0.08; // Minimum 8.0% profit target
-  const MIN_STOP_PCT = 0.04;   // 4.0% minimum stop buffer (2:1 R:R) so wicks don't stop out winners
+// --- Timeframe-Calibrated 2:1 Reward-to-Risk Calculator ---
+// 30m: min 1.8% target / 0.9% SL | 1H: min 3.6% target / 1.8% SL | 4H: min 8.0% target / 4.0% SL
+function computeCalibrated2to1Levels(entryPrice, side, atr14, atrMult, triggerTf) {
+  const minStopByTf = {
+    "30m": 0.009, // 0.9% min stop -> 1.8% min target (2:1)
+    "1h": 0.018,  // 1.8% min stop -> 3.6% min target (2:1)
+    "4h": 0.040   // 4.0% min stop -> 8.0% min target (2:1)
+  };
+  const minStopPct = minStopByTf[triggerTf] || 0.018;
+  const RR_RATIO = 2.0;
 
   const atrRiskDist = atrMult * atr14;
-  const riskDist = Math.max(atrRiskDist, entryPrice * MIN_STOP_PCT);
-  // Target is at least 8.0% and scales at 2:1 when volatility expands
-  const rewardDist = Math.max(riskDist * 2.0, entryPrice * MIN_TARGET_PCT);
+  const riskDist = Math.max(atrRiskDist, entryPrice * minStopPct);
+  const rewardDist = riskDist * RR_RATIO;
 
   if (side === "LONG") {
     return {
@@ -128,7 +133,7 @@ function computeMin8PctHighWinLevels(entryPrice, side, atr14, atrMult) {
 }
 
 // ============================================================================
-// CORE STRATEGY: ADX(>=24)+VWAP on 30m / BB(2.15) Extreme Snap on 1H & 4H
+// CORE STRATEGY: ADX(>=22)+VWAP+EMA Slope on 30m / BB(2.15) Snap on 1H & 4H
 // ============================================================================
 function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf = "4h") {
   const dailyCloses = dailyCandlesSlice.map(c => c.close);
@@ -140,13 +145,13 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
   const last = triggerCandlesSlice[triggerCandlesSlice.length - 1];
   const prev = triggerCandlesSlice[triggerCandlesSlice.length - 2];
   const cmp = last.close;
-
   const rrMult = 2.0;
 
   if (triggerTf === "30m") {
     const ema9 = calcEMA(closes, 9).slice(-1)[0];
     const ema21Series = calcEMA(closes, 21);
     const ema21 = ema21Series[ema21Series.length - 1];
+    const ema21Prev3 = ema21Series[Math.max(0, ema21Series.length - 4)];
     const ema50 = calcEMA(closes, Math.min(50, closes.length)).slice(-1)[0];
     const vwap24 = calcRollingVWAP(triggerCandlesSlice, 24);
     const adx14 = calcADX(triggerCandlesSlice, 14);
@@ -155,49 +160,49 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
     const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
     const volRatio = avgVol20 > 0 ? last.volume / avgVol20 : 1.0;
 
-    const is30mBullish = (ema21 > ema50) && (cmp >= ema50 * 0.998);
-    const is30mBearish = (ema21 < ema50) && (cmp <= ema50 * 1.002);
+    // Require 21-EMA to actively slope in trade direction (eliminates flat Asian-session chop)
+    const is30mBullish = (ema21 > ema50) && (ema21 > ema21Prev3) && (cmp >= ema50 * 0.998);
+    const is30mBearish = (ema21 < ema50) && (ema21 < ema21Prev3) && (cmp <= ema50 * 1.002);
     const preferredSide = is30mBullish ? "LONG" : (is30mBearish ? "SHORT" : (dailyPrice >= dailyEma50 ? "LONG" : "SHORT"));
 
-    // Stricter ADX >= 24 + Daily Trend Alignment to keep win rate >= 75%
-    const adxStrong = adx14 >= 24;
+    const adxStrong = adx14 >= 22;
     let trendPts = 0;
     let regimeHealthy = false;
     if (preferredSide === "LONG") {
-      regimeHealthy = is30mBullish && adxStrong && (cmp >= vwap24 * 0.997) && (dailyPrice >= dailyEma50 * 0.99);
+      regimeHealthy = is30mBullish && adxStrong && (cmp >= vwap24 * 0.997);
       if (regimeHealthy && dailyPrice >= dailyEma50) trendPts = 30;
-      else if (regimeHealthy) trendPts = 24;
-      else if (is30mBullish) trendPts = 10;
+      else if (regimeHealthy) trendPts = 25;
+      else if (is30mBullish) trendPts = 12;
     } else {
-      regimeHealthy = is30mBearish && adxStrong && (cmp <= vwap24 * 1.003) && (dailyPrice <= dailyEma50 * 1.01);
+      regimeHealthy = is30mBearish && adxStrong && (cmp <= vwap24 * 1.003);
       if (regimeHealthy && dailyPrice <= dailyEma50) trendPts = 30;
-      else if (regimeHealthy) trendPts = 24;
-      else if (is30mBearish) trendPts = 10;
+      else if (regimeHealthy) trendPts = 25;
+      else if (is30mBearish) trendPts = 12;
     }
 
     let bandPts = 0;
     if (preferredSide === "LONG") {
-      const pulledIntoZone = (last.low <= Math.max(ema21, vwap24) * 1.001) && (last.low >= ema50 * 0.995);
-      const notChasing = cmp <= ema21 * 1.008;
+      const pulledIntoZone = (last.low <= Math.max(ema21, vwap24) * 1.0012) && (last.low >= ema50 * 0.995);
+      const notChasing = cmp <= ema21 * 1.007;
       if (pulledIntoZone && notChasing) bandPts = 25;
-      else if (notChasing && cmp >= ema21 * 0.994) bandPts = 14;
+      else if (notChasing && cmp >= ema21 * 0.994) bandPts = 15;
       else bandPts = 4;
     } else {
-      const pulledIntoZone = (last.high >= Math.min(ema21, vwap24) * 0.999) && (last.high <= ema50 * 1.005);
-      const notChasing = cmp >= ema21 * 0.992;
+      const pulledIntoZone = (last.high >= Math.min(ema21, vwap24) * 0.9988) && (last.high <= ema50 * 1.005);
+      const notChasing = cmp >= ema21 * 0.993;
       if (pulledIntoZone && notChasing) bandPts = 25;
-      else if (notChasing && cmp <= ema21 * 1.006) bandPts = 14;
+      else if (notChasing && cmp <= ema21 * 1.006) bandPts = 15;
       else bandPts = 4;
     }
 
     let rsiPts = 0;
     if (preferredSide === "LONG") {
-      if (rsi14 >= 43 && rsi14 <= 55) rsiPts = 25;
-      else if (rsi14 >= 38 && rsi14 <= 60) rsiPts = 16;
+      if (rsi14 >= 44 && rsi14 <= 56) rsiPts = 25;
+      else if (rsi14 >= 38 && rsi14 <= 61) rsiPts = 17;
       else rsiPts = 5;
     } else {
-      if (rsi14 >= 45 && rsi14 <= 57) rsiPts = 25;
-      else if (rsi14 >= 40 && rsi14 <= 62) rsiPts = 16;
+      if (rsi14 >= 44 && rsi14 <= 56) rsiPts = 25;
+      else if (rsi14 >= 39 && rsi14 <= 62) rsiPts = 17;
       else rsiPts = 5;
     }
 
@@ -212,18 +217,16 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
       confirmedCandle = (last.close < last.open) && (bodyRatio >= 0.45) && (last.close < Math.min(ema9, vwap24)) && (last.close < prev.low);
       if (confirmedCandle) triggerPts += 12;
     }
-    if (volRatio >= 1.2) triggerPts += 8;
+    if (volRatio >= 1.25) triggerPts += 8;
     else if (volRatio >= 1.0) triggerPts += 5;
 
     let baseScore = Math.min(100, trendPts + bandPts + rsiPts + triggerPts);
     if (!regimeHealthy || !confirmedCandle) baseScore = Math.min(60, baseScore);
 
-    const atrMult = 2.6;
-    const beTriggerR = 0.85; // Locks partial + BE at ~+3.5% move so win rate stays >= 75%
+    const atrMult = 1.8;
+    const liveLevels = computeCalibrated2to1Levels(cmp, preferredSide, atr14, atrMult, "30m");
 
-    const liveLevels = computeMin8PctHighWinLevels(cmp, preferredSide, atr14, atrMult);
     let perfectEntry75, perfectEntryNote;
-
     if (preferredSide === "LONG") {
       const valueFloor = Math.max(ema50 * 0.997, Math.min(ema21, vwap24));
       const reclaimLevel = Math.max(ema9, vwap24) * 1.0008;
@@ -236,16 +239,15 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
       perfectEntryNote = `Rally to ${valueCeil.toFixed(2)} & reject < ${reclaimLevel.toFixed(2)}`;
     }
 
-    const perfectLevels = computeMin8PctHighWinLevels(perfectEntry75, preferredSide, atr14, atrMult);
+    const perfectLevels = computeCalibrated2to1Levels(perfectEntry75, preferredSide, atr14, atrMult, "30m");
 
     return {
       strategyId: "CURRENT_HYBRID",
-      strategyName: "30m ADX(≥24) + VWAP Reclaim (Min 8%)",
+      strategyName: "30m ADX(≥22) + VWAP Reclaim (2:1 ATR)",
       preferredSide,
       baseScore,
       rrMult,
       atrMult,
-      beTriggerR,
       cmp,
       stopLoss: liveLevels.stopLoss,
       targetPrice: liveLevels.targetPrice,
@@ -257,25 +259,25 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
       volRatio,
       emaSeries: ema21Series,
       checks: [
-        { label: `ADX(14): ${adx14.toFixed(1)} ${adxStrong ? "(Strong ≥24)" : "(Weak <24)"}`, pts: `${trendPts}/30`, pass: trendPts >= 24 },
+        { label: `ADX(14): ${adx14.toFixed(1)} + EMA Slope`, pts: `${trendPts}/30`, pass: trendPts >= 25 },
         { label: "21-EMA + VWAP Pullback", pts: `${bandPts}/25`, pass: bandPts >= 20 },
-        { label: `Momentum RSI: ${rsi14.toFixed(1)}`, pts: `${rsiPts}/25`, pass: rsiPts >= 16 },
+        { label: `Momentum RSI: ${rsi14.toFixed(1)}`, pts: `${rsiPts}/25`, pass: rsiPts >= 17 },
         { label: `Reclaim + Vol (${volRatio.toFixed(2)}×)`, pts: `${triggerPts}/20`, pass: triggerPts >= 17 }
       ],
-      activeSummary: `High-conviction 30m ${preferredSide} (${baseScore}%): ADX(14) at ${adx14.toFixed(1)} + 1D trend aligned, targeting ≥8.0% profit with partial/BE protection at +3.5%.`,
-      waitSummary: adx14 < 24
-        ? `30m ADX(14) is ${adx14.toFixed(1)} (< 24 filter active) — skipping low-momentum chop to protect ≥75% win rate.`
+      activeSummary: `Confirmed 30m ${preferredSide} reclaim (${baseScore}%): ADX(14) at ${adx14.toFixed(1)} with sloping 21-EMA, calibrated 1.8× ATR stop and 2:1 intraday target.`,
+      waitSummary: adx14 < 22
+        ? `30m ADX(14) is ${adx14.toFixed(1)} (< 22 chop filter active) — skipping low-momentum range.`
         : `Waiting for pullback into 21-EMA/VWAP (${perfectEntryNote}) to reach >75% confidence.`
     };
   }
 
-  // 1H and 4H Core Strategy (BB 2.15 Extreme Snap • Min 8.0% Target • >=75% Win Rate)
+  // 1H (min 3.6% target / 1.8% SL) and 4H (min 8.0% target / 4.0% SL)
   const is1H = triggerTf === "1h";
   const dailyEma100 = calcEMA(dailyCloses, Math.min(100, dailyCloses.length)).slice(-1)[0];
   const dailyRsi = calcRSI(dailyCloses, 14);
   const ema20Series = calcEMA(closes, 20);
   const ema50Local = calcEMA(closes, Math.min(50, closes.length)).slice(-1)[0];
-  const bb = calcBollinger(closes, 20, 2.2);
+  const bb = calcBollinger(closes, 20, is1H ? 2.15 : 2.2);
   const rsi14 = calcRSI(closes, 14);
   const atr14 = calcATR(triggerCandlesSlice, 14);
   const avgVol20 = calcSMA(volumes.slice(0, -1), 20);
@@ -347,24 +349,21 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
   let baseScore = Math.min(100, trendPts + bandPts + rsiPts + triggerPts);
   if (!regimeHealthy || !confirmedReversal) baseScore = Math.min(60, baseScore);
 
-  const atrMult = is1H ? 2.7 : 3.0;
-  const beTriggerR = 0.85;
-
-  const liveLevels = computeMin8PctHighWinLevels(cmp, preferredSide, atr14, atrMult);
+  const atrMult = is1H ? 2.2 : 2.8;
+  const liveLevels = computeCalibrated2to1Levels(cmp, preferredSide, atr14, atrMult, triggerTf);
   const perfectEntry75 = baseScore > 75
     ? cmp
     : Number((preferredSide === "LONG" ? bb.lower : bb.upper).toFixed(4));
-  const perfectEntryNote = preferredSide === "LONG" ? "Lower BB(2.2) extreme snap zone" : "Upper BB(2.2) extreme fade zone";
-  const perfectLevels = computeMin8PctHighWinLevels(perfectEntry75, preferredSide, atr14, atrMult);
+  const perfectEntryNote = preferredSide === "LONG" ? "Lower BB extreme snap zone" : "Upper BB extreme fade zone";
+  const perfectLevels = computeCalibrated2to1Levels(perfectEntry75, preferredSide, atr14, atrMult, triggerTf);
 
   return {
     strategyId: "CURRENT_HYBRID",
-    strategyName: is1H ? "1H BB(2.2) Reversal (Min 8%)" : "4H BB(2.2) Snap (Min 8%)",
+    strategyName: is1H ? "1H BB(2.15) Snap (2:1 • Min 3.6%)" : "4H BB(2.2) Swing (2:1 • Min 8%)",
     preferredSide,
     baseScore,
     rrMult,
     atrMult,
-    beTriggerR,
     cmp,
     stopLoss: liveLevels.stopLoss,
     targetPrice: liveLevels.targetPrice,
@@ -377,11 +376,11 @@ function evaluateCoreStrategy(triggerCandlesSlice, dailyCandlesSlice, triggerTf 
     emaSeries: ema20Series,
     checks: [
       { label: regimeHealthy ? `Dual Trend OK (${preferredSide})` : "Trend Regime Blocks Trade", pts: `${trendPts}/25`, pass: trendPts >= 20 },
-      { label: preferredSide === "LONG" ? "Lower BB(2.2) Extreme" : "Upper BB(2.2) Extreme", pts: `${bandPts}/30`, pass: bandPts >= 25 },
+      { label: preferredSide === "LONG" ? "Lower BB Extreme" : "Upper BB Extreme", pts: `${bandPts}/30`, pass: bandPts >= 25 },
       { label: `RSI(14): ${rsi14.toFixed(1)}`, pts: `${rsiPts}/25`, pass: rsiPts >= 22 },
       { label: `Reversal + Vol (${volRatio.toFixed(2)}×)`, pts: `${triggerPts}/20`, pass: triggerPts >= 17 }
     ],
-    activeSummary: `High-conviction ${preferredSide} snap (${baseScore}%): Pierced outer BB(2.2) band with RSI at ${rsi14.toFixed(1)}, targeting ≥8.0% profit with partial/BE protection at +3.5%.`,
-    waitSummary: `Waiting for ${preferredSide === "LONG" ? "lower BB(2.2) pierce with RSI ≤ 34" : "upper BB(2.2) spike with RSI ≥ 66"} + reversal candle.`
+    activeSummary: `Confirmed ${preferredSide} snap (${baseScore}%): Pierced outer BB band with RSI at ${rsi14.toFixed(1)}, calibrated to ${is1H ? "1H (≥3.6%)" : "4H (≥8.0%)"} 2:1 R:R target.`,
+    waitSummary: `Waiting for ${preferredSide === "LONG" ? "lower BB pierce with RSI ≤ 34" : "upper BB spike with RSI ≥ 66"} + reversal candle.`
   };
 }
