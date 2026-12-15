@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — Profit-Maximizer & EMA 9/15 Crypto Swing Agent</title>
-  <link rel="stylesheet" href="crypto.css?v=9" />
+  <title>AlphaPulse Pro — Quant Regime-Gated 1.5R Crypto Swing Agent</title>
+  <link rel="stylesheet" href="crypto.css?v=10" />
 </head>
 <body>
   <div id="alertToastContainer" style="position:fixed; top:16px; right:16px; z-index:9999; display:flex; flex-direction:column; gap:10px; max-width:360px; width:calc(100% - 32px);"></div>
@@ -12,9 +12,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">Dual-Strategy Profit Engine • 5-Year Calibrated</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Quant Trend + Pullback (1.5R) • >75% Win Focus</span></h1>
         <p class="subtitle">
-          1. Profit-Maximizer Trend Breakout (2.5R–3.2R) • 2. EMA 9 & 15 Angle + Candle Breakout (1:2) • >75% Alerts
+          Multi-Timeframe Trend Filter • ADX(≥22) + RSI Continuation • ATR Stop + 1.5R Target • >75% Alerts
         </p>
       </div>
       <div class="header-actions">
@@ -25,13 +25,6 @@
     </header>
 
     <div class="controls">
-      <div class="control-group span-wide">
-        <label>Live Scanner Strategy</label>
-        <select id="strategySelect" onchange="syncBacktestStrategyDropdown(); runHighProbScreener();">
-          <option value="PROFIT_MAX_V1" selected>1. Profit-Maximizer Trend Breakout (2.5R–3.2R • 30m/1H/4H)</option>
-          <option value="EMA_9_15_SCALP">2. EMA 9 & 15 Angle + Pin/Marubozu Breakout (1:2)</option>
-        </select>
-      </div>
       <div class="control-group">
         <label>Pairs & Timeframes</label>
         <select id="scopeSelect" onchange="runHighProbScreener()">
@@ -71,7 +64,7 @@
       <div class="control-group">
         <label>Currency</label>
         <select id="currencySelect" onchange="renderCards(); renderHistory(); renderBacktestResults();">
-          <option value="USDT">USDT ($)</option>
+          <option value="USDT">USDT (\$)</option>
           <option value="INR">INR (₹)</option>
         </select>
       </div>
@@ -107,7 +100,7 @@
     <div class="status-bar">
       <span id="statusText">Loading live market data...</span>
       <div class="status-pills">
-        <span id="regimeBadge" class="pill ai-ok">Profit-Maximizer (2.5R–3.2R) + EMA 9/15</span>
+        <span id="regimeBadge" class="pill ai-ok">Quant Regime + Pullback (1.5R Target)</span>
         <span id="countdownBadge" class="timer-pill">Auto-refresh: Off</span>
         <span id="aiStatusBadge" class="pill ai-warn">AI: No Key (Technical Mode)</span>
         <span id="modeBadge" class="pill live-ok">Feed: Initializing...</span>
@@ -120,8 +113,8 @@
     <section class="panel-section">
       <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Compare Both Strategies (Up to 5+ Years / 1,00,000 Bars)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Compare monthly & yearly compounded Net Profit across 30m, 1H, and 4H timeframes with pure Stop-Loss & Target rules.</p>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Quant Trend + Pullback (1.5R • Up to 5+ Years)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Tests pure Stop-Loss vs. 1.5R Target outcomes across 30m, 1H, and 4H candles with realistic fees.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -129,13 +122,6 @@
       </div>
 
       <div class="bt-controls">
-        <div class="control-group span-wide">
-          <label>Backtest Strategy</label>
-          <select id="btStrategySelect">
-            <option value="PROFIT_MAX_V1" selected>1. Profit-Maximizer Trend Breakout (2.5R–3.2R)</option>
-            <option value="EMA_9_15_SCALP">2. EMA 9 & 15 Angle + Pin/Marubozu Breakout (1:2)</option>
-          </select>
-        </div>
         <div class="control-group">
           <label>Backtest Pair</label>
           <select id="btSymbolSelect">
@@ -167,9 +153,9 @@
         <div class="control-group">
           <label>Min Score Threshold</label>
           <select id="btMinScoreSelect">
-            <option value="75" selected>Score ≥ 75% (Ultra-Sniper)</option>
-            <option value="70">Score ≥ 70% (Sniper)</option>
-            <option value="65">Score ≥ 65%</option>
+            <option value="75" selected>Score ≥ 75% (High Conviction)</option>
+            <option value="70">Score ≥ 70% (Balanced)</option>
+            <option value="80">Score ≥ 80% (Strict)</option>
           </select>
         </div>
         <div class="control-group">
@@ -183,7 +169,7 @@
       </div>
 
       <div id="btStatusText" style="font-size: 0.82rem; color: var(--muted); margin-bottom: 12px;">
-        Select a strategy and timeframe, then click <strong>▶ Run Historical Backtest</strong> to measure monthly & yearly compounded profit.
+        Click <strong>▶ Run Historical Backtest</strong> to evaluate Win Rate %, Profit Factor, and Net Profit %.
       </div>
 
       <div id="btStatsRow" class="stats-row"></div>
@@ -201,7 +187,7 @@
               <th>Target</th>
               <th>Outcome</th>
               <th>Trade P&L (%)</th>
-              <th>Equity ($)</th>
+              <th>Equity (\$)</th>
             </tr>
           </thead>
           <tbody id="btTradesBody"></tbody>
@@ -234,7 +220,6 @@
               </th>
               <th>Date & Time</th>
               <th>Pair (TF)</th>
-              <th>Strategy</th>
               <th>Signal</th>
               <th>Confidence (%)</th>
               <th>Entry</th>
@@ -251,7 +236,7 @@
     </section>
   </div>
 
-  <script src="strategies.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="strategies.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
