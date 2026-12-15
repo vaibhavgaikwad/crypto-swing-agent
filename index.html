@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>AlphaPulse Pro — Timeframe-Calibrated ADX(≥22)+VWAP / BB Snap (2:1 R:R)</title>
-  <link rel="stylesheet" href="crypto.css?v=8" />
+  <title>AlphaPulse Pro — Profit-Maximizer & EMA 9/15 Crypto Swing Agent</title>
+  <link rel="stylesheet" href="crypto.css?v=9" />
 </head>
 <body>
   <div id="alertToastContainer" style="position:fixed; top:16px; right:16px; z-index:9999; display:flex; flex-direction:column; gap:10px; max-width:360px; width:calc(100% - 32px);"></div>
@@ -12,9 +12,9 @@
   <div class="container">
     <header>
       <div class="header-title-wrap">
-        <h1>AlphaPulse Pro <span class="badge">ADX(≥22)+VWAP / BB Snap • Timeframe 2:1 R:R</span></h1>
+        <h1>AlphaPulse Pro <span class="badge">Dual-Strategy Profit Engine • 5-Year Calibrated</span></h1>
         <p class="subtitle">
-          30m Intraday (≥1.8% Target) • 1H Scalp-Swing (≥3.6% Target) • 4H Swing (≥8.0% Target) • Up to 5-Year / 1,00,000 Candle Backtest
+          1. Profit-Maximizer Trend Breakout (2.5R–3.2R) • 2. EMA 9 & 15 Angle + Candle Breakout (1:2) • >75% Alerts
         </p>
       </div>
       <div class="header-actions">
@@ -25,6 +25,13 @@
     </header>
 
     <div class="controls">
+      <div class="control-group span-wide">
+        <label>Live Scanner Strategy</label>
+        <select id="strategySelect" onchange="syncBacktestStrategyDropdown(); runHighProbScreener();">
+          <option value="PROFIT_MAX_V1" selected>1. Profit-Maximizer Trend Breakout (2.5R–3.2R • 30m/1H/4H)</option>
+          <option value="EMA_9_15_SCALP">2. EMA 9 & 15 Angle + Pin/Marubozu Breakout (1:2)</option>
+        </select>
+      </div>
       <div class="control-group">
         <label>Pairs & Timeframes</label>
         <select id="scopeSelect" onchange="runHighProbScreener()">
@@ -100,7 +107,7 @@
     <div class="status-bar">
       <span id="statusText">Loading live market data...</span>
       <div class="status-pills">
-        <span id="regimeBadge" class="pill ai-ok">Calibrated 2:1 (30m ≥1.8% • 1H ≥3.6% • 4H ≥8%)</span>
+        <span id="regimeBadge" class="pill ai-ok">Profit-Maximizer (2.5R–3.2R) + EMA 9/15</span>
         <span id="countdownBadge" class="timer-pill">Auto-refresh: Off</span>
         <span id="aiStatusBadge" class="pill ai-warn">AI: No Key (Technical Mode)</span>
         <span id="modeBadge" class="pill live-ok">Feed: Initializing...</span>
@@ -113,8 +120,8 @@
     <section class="panel-section">
       <div class="section-header">
         <div>
-          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Stop-Loss & Target Only (Up to 5 Years / 1,00,000 Bars)</h2>
-          <p style="font-size: 0.8rem; color: var(--muted);">Paginates backward in 1,000-bar chunks to test up to 5 years or 1,00,000 candles with pure Stop-Loss & Target rules.</p>
+          <h2 style="font-size: clamp(1.02rem, 2vw, 1.18rem); font-weight: 700;">Historical Backtester — Compare Both Strategies (Up to 5+ Years / 1,00,000 Bars)</h2>
+          <p style="font-size: 0.8rem; color: var(--muted);">Compare monthly & yearly compounded Net Profit across 30m, 1H, and 4H timeframes with pure Stop-Loss & Target rules.</p>
         </div>
         <div class="section-actions">
           <button id="runBacktestBtn" class="bt-btn" onclick="runStrategyBacktest()">▶ Run Historical Backtest</button>
@@ -122,6 +129,13 @@
       </div>
 
       <div class="bt-controls">
+        <div class="control-group span-wide">
+          <label>Backtest Strategy</label>
+          <select id="btStrategySelect">
+            <option value="PROFIT_MAX_V1" selected>1. Profit-Maximizer Trend Breakout (2.5R–3.2R)</option>
+            <option value="EMA_9_15_SCALP">2. EMA 9 & 15 Angle + Pin/Marubozu Breakout (1:2)</option>
+          </select>
+        </div>
         <div class="control-group">
           <label>Backtest Pair</label>
           <select id="btSymbolSelect">
@@ -135,9 +149,9 @@
         <div class="control-group">
           <label>Trigger Timeframe</label>
           <select id="btIntervalSelect">
-            <option value="30m" selected>30m Intraday (Min 1.8% Target)</option>
-            <option value="1h">1H Scalp-Swing (Min 3.6% Target)</option>
-            <option value="4h">4H Swing (Min 8.0% Target)</option>
+            <option value="30m" selected>30m Intraday</option>
+            <option value="1h">1H Scalp-Swing</option>
+            <option value="4h">4H Swing</option>
           </select>
         </div>
         <div class="control-group">
@@ -147,7 +161,7 @@
             <option value="5000">5,000 Candles</option>
             <option value="15000" selected>~5 Years (15,000 Bars)</option>
             <option value="44000">~5 Years Hourly (44,000 Bars)</option>
-            <option value="100000">1,00,000 Candles (1 Lakh Max)</option>
+            <option value="100000">1,00,000 Candles (5.7+ Years on 30m)</option>
           </select>
         </div>
         <div class="control-group">
@@ -169,7 +183,7 @@
       </div>
 
       <div id="btStatusText" style="font-size: 0.82rem; color: var(--muted); margin-bottom: 12px;">
-        Click <strong>▶ Run Historical Backtest</strong> to test across a 5-year lookback or up to 1,00,000 candles.
+        Select a strategy and timeframe, then click <strong>▶ Run Historical Backtest</strong> to measure monthly & yearly compounded profit.
       </div>
 
       <div id="btStatsRow" class="stats-row"></div>
@@ -220,6 +234,7 @@
               </th>
               <th>Date & Time</th>
               <th>Pair (TF)</th>
+              <th>Strategy</th>
               <th>Signal</th>
               <th>Confidence (%)</th>
               <th>Entry</th>
@@ -236,7 +251,7 @@
     </section>
   </div>
 
-  <script src="strategies.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="strategies.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
