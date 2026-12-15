@@ -1,8 +1,8 @@
 // ============================================================================
-// app.js — Dual-Strategy Live Scanner & 5-Year Historical Backtester
+// app.js — Quant Regime-Gated Live Scanner & 5-Year Historical Backtester
 // ============================================================================
 
-const STORAGE_KEY = "alphapulse_pro_crypto_history_v4";
+const STORAGE_KEY = "alphapulse_pro_crypto_history_v5";
 const REFRESH_PREF_KEY = "alphapulse_refresh_interval_v2";
 const ALERTS_PREF_KEY = "alphapulse_score_alerts_enabled_v1";
 const AI_KEY_PREF = "alphapulse_gemini_api_key_v1";
@@ -28,38 +28,32 @@ let countdownTimerId = null;
 
 const PAIRS_CONFIG = {
   BTC_ETH_ALL: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Scalp-Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Scalp-Swing" },
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "1h", tfLabel: "1H Swing (1.5R)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "1h", tfLabel: "1H Swing (1.5R)" },
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (1.5R)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (1.5R)" }
   ],
   BTC_ETH_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" }
   ],
   MAJORS_30M: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday" },
-    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "30m", tfLabel: "30m Intraday (1.5R)" }
   ],
   MAJORS_4H: [
-    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing" },
-    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing" }
+    { symbol: "BTCUSDT", ticker: "BTC/USD", name: "Bitcoin", triggerTf: "4h", tfLabel: "4H Swing (1.5R)" },
+    { symbol: "ETHUSDT", ticker: "ETH/USD", name: "Ethereum", triggerTf: "4h", tfLabel: "4H Swing (1.5R)" },
+    { symbol: "SOLUSDT", ticker: "SOL/USD", name: "Solana", triggerTf: "4h", tfLabel: "4H Swing (1.5R)" },
+    { symbol: "BNBUSDT", ticker: "BNB/USD", name: "BNB", triggerTf: "4h", tfLabel: "4H Swing (1.5R)" },
+    { symbol: "XRPUSDT", ticker: "XRP/USD", name: "XRP", triggerTf: "4h", tfLabel: "4H Swing (1.5R)" }
   ]
 };
-
-function syncBacktestStrategyDropdown() {
-  const liveVal = document.getElementById("strategySelect")?.value;
-  const btSel = document.getElementById("btStrategySelect");
-  if (liveVal && btSel) btSel.value = liveVal;
-}
 
 // --- Notification & Audio Alert Engine (Triggers when Confidence Score > 75%) ---
 function playAlertChime() {
@@ -106,9 +100,6 @@ function showVisualAlertToast(setup) {
       <strong style="color:${accentColor}; font-size:0.9rem;">🔔 ${setup.ticker} (${setup.interval.toUpperCase()}) • ${setup.score}%</strong>
       <button onclick="this.parentElement.parentElement.remove()" style="background:transparent; color:#94a3b8; border:none; min-height:auto; padding:0 4px; font-size:1rem;">✕</button>
     </div>
-    <div style="font-size:0.75rem; color:#c4b5fd; margin-bottom:4px; font-weight:600;">
-      Strategy: ${setup.strategyShort}
-    </div>
     <div style="margin-bottom:4px;">
       <strong>${isLong ? "▲ GO LONG" : "▼ GO SHORT"}</strong> • Entry: <strong style="color:#38bdf8;">${formatMoney(setup.cmp)}</strong>
     </div>
@@ -125,7 +116,7 @@ function showVisualAlertToast(setup) {
 function triggerHighConfidenceNotification(setup) {
   if (!alertsEnabled || setup.score <= 75) return;
 
-  const alertKey = `${setup.strategyId}_${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
+  const alertKey = `${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
   const lastSent = notifiedAlertCooldown[alertKey] || 0;
   if (Date.now() - lastSent < 900000) return;
   notifiedAlertCooldown[alertKey] = Date.now();
@@ -135,7 +126,7 @@ function triggerHighConfidenceNotification(setup) {
 
   if ("Notification" in window && Notification.permission === "granted") {
     const dir = setup.preferredSide === "LONG" ? "▲ LONG" : "▼ SHORT";
-    new Notification(`[${setup.strategyShort}] ${setup.ticker} (${setup.score}%)`, {
+    new Notification(`${setup.ticker} (${setup.score}%) — ${setup.rrMult}R Setup`, {
       body: `${dir} on ${setup.interval.toUpperCase()} | Entry: ${formatMoney(setup.cmp)} | SL: ${formatMoney(setup.stopLoss)} | Target: ${formatMoney(setup.targetPrice)}`
     });
   }
@@ -488,11 +479,10 @@ async function fetchPaginatedCandles(symbol, interval, totalBars, onProgress = n
   return trimmed;
 }
 
-// --- Historical Backtesting Engine (Supports Both Strategies • Pure SL & Target) ---
+// --- Historical Backtesting Engine (Pure Stop-Loss & 1.5R Target + Cooldown) ---
 async function runStrategyBacktest() {
   const btn = document.getElementById("runBacktestBtn");
   const statusEl = document.getElementById("btStatusText");
-  const strategyId = document.getElementById("btStrategySelect").value;
   const symbol = document.getElementById("btSymbolSelect").value;
   const interval = document.getElementById("btIntervalSelect").value;
   const bars = Number(document.getElementById("btBarsSelect").value) || 15000;
@@ -519,7 +509,7 @@ async function runStrategyBacktest() {
     ]);
 
     btn.textContent = "Simulating Trades...";
-    statusEl.textContent = `Simulating ${STRATEGY_CATALOG[strategyId]?.shortName} across ${triggerCandles.length.toLocaleString("en-IN")} closed candles...`;
+    statusEl.textContent = `Simulating ${STRATEGY_INFO.shortName} across ${triggerCandles.length.toLocaleString("en-IN")} closed candles...`;
     await new Promise(r => setTimeout(r, 20));
 
     const closedTrigger = triggerCandles.slice(0, -1);
@@ -579,9 +569,8 @@ async function runStrategyBacktest() {
           const dd = ((peakEquity - equity) / peakEquity) * 100;
           if (dd > maxDrawdownPct) maxDrawdownPct = dd;
 
-          if (exitReason === "STOPLOSS_HIT") {
-            cooldownUntilBar = i + (interval === "30m" ? 3 : 2);
-          }
+          // Cooldown after any closed trade prevents rapid over-trading in chop
+          cooldownUntilBar = i + (exitReason === "STOPLOSS_HIT" ? 6 : 3);
 
           trades.push({
             ...activeTrade,
@@ -603,13 +592,13 @@ async function runStrategyBacktest() {
       const validDailyWindow = dailyCandles.slice(Math.max(0, dailyEndIdx - 110), dailyEndIdx);
       if (validDailyWindow.length < 55) continue;
 
-      const snap = evaluateSelectedStrategy(strategyId, triggerWindow, validDailyWindow, interval);
+      const snap = evaluateCoreStrategy(triggerWindow, validDailyWindow, interval);
       if (snap.baseScore >= minScore) {
         const riskPerUnit = Math.abs(snap.cmp - snap.stopLoss);
         if (riskPerUnit <= 0) continue;
         const riskDollars = equity * riskPct;
         const units = riskDollars / riskPerUnit;
-        const notional = Math.min(equity * 2.5, units * snap.cmp);
+        const notional = Math.min(equity * 2.0, units * snap.cmp);
 
         activeTrade = {
           entryTime: bar.closeTime,
@@ -652,7 +641,6 @@ async function runStrategyBacktest() {
     const lastDate = new Date(endMs).toLocaleDateString("en-IN");
 
     lastBacktestData = {
-      strategyId,
       symbol,
       interval,
       firstDate,
@@ -676,7 +664,7 @@ async function runStrategyBacktest() {
 
 function renderBacktestResults() {
   if (!lastBacktestData) return;
-  const { strategyId, symbol, interval, firstDate, lastDate, yearsSpan, monthsSpan, startCapital, finalEquity, trades } = lastBacktestData;
+  const { symbol, interval, firstDate, lastDate, yearsSpan, monthsSpan, startCapital, finalEquity, trades } = lastBacktestData;
   const statusEl = document.getElementById("btStatusText");
   const statsRow = document.getElementById("btStatsRow");
   const tableWrap = document.getElementById("btTableWrap");
@@ -699,12 +687,11 @@ function renderBacktestResults() {
   const avgMonthlyPct = (totalReturnNum / monthsSpan).toFixed(2);
   const avgYearlyPct = (totalReturnNum / yearsSpan).toFixed(1);
 
-  const stratName = STRATEGY_CATALOG[strategyId]?.shortName || strategyId;
-  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [${stratName}] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> (${yearsSpan.toFixed(1)} yrs) • ${closedTrades.length} trades (${wins.length} Targets, ${losses.length} SL).`;
+  statusEl.innerHTML = `Backtested <strong>${symbol} (${interval.toUpperCase()})</strong> [${STRATEGY_INFO.shortName} • Pure SL/Target] from <strong>${firstDate}</strong> to <strong>${lastDate}</strong> (${yearsSpan.toFixed(1)} yrs) • ${closedTrades.length} trades (${wins.length} Targets, ${losses.length} SL).`;
 
   statsRow.innerHTML = `
     <div class="stat-chip accuracy-chip"><span>Net Profit:</span> <strong class="accuracy-value">${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%</strong></div>
-    <div class="stat-chip"><span>Avg Monthly / Yearly:</span> <strong style="color: var(--green);">+${avgMonthlyPct}%/mo • +${avgYearlyPct}%/yr</strong></div>
+    <div class="stat-chip"><span>Avg Monthly / Yearly:</span> <strong style="color: var(--green);">${Number(avgMonthlyPct) >= 0 ? "+" : ""}${avgMonthlyPct}%/mo • ${Number(avgYearlyPct) >= 0 ? "+" : ""}${avgYearlyPct}%/yr</strong></div>
     <div class="stat-chip"><span>Winning Trade %:</span> <strong style="color: var(--accent);">${winRate} (${wins.length}/${losses.length})</strong></div>
     <div class="stat-chip"><span>Profit Factor:</span> <strong>${profitFactor}</strong></div>
     <div class="stat-chip"><span>End Equity:</span> <strong>${formatMoney(finalEquity)}</strong></div>
@@ -712,7 +699,7 @@ function renderBacktestResults() {
 
   if (!trades.length) {
     tableWrap.style.display = "none";
-    statusEl.innerHTML += ` <span style="color: var(--amber);">No setups reached your selected Min Score threshold in this window—try lowering Min Score to 70% or 65%.</span>`;
+    statusEl.innerHTML += ` <span style="color: var(--amber);">No setups reached your selected Min Score threshold in this window—try lowering Min Score to 70%.</span>`;
     return;
   }
 
@@ -768,7 +755,7 @@ async function runGeminiCatalystCheck(setup, forceRefresh = false) {
   if (!apiKey || aiMode === "OFF") return null;
   if (aiQuotaExhausted && !forceRefresh) return null;
 
-  const cacheKey = `${setup.strategyId}_${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
+  const cacheKey = `${setup.symbol}_${setup.interval}_${setup.preferredSide}`;
   const cached = aiVerdictCache[cacheKey];
   if (!forceRefresh && cached && Date.now() - cached.timestamp < 900000) {
     return cached;
@@ -857,7 +844,6 @@ async function manualTriggerAiForCard(idx) {
 
 // --- Live Setup Evaluator ---
 function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = null) {
-  const strategyId = document.getElementById("strategySelect").value;
   const syncedCandles = triggerCandles.map((c, idx) => {
     if (idx === triggerCandles.length - 1 && exactLivePrice && exactLivePrice > 0) {
       return {
@@ -870,13 +856,13 @@ function evaluateLiveCard(cfg, triggerCandles, dailyCandles, exactLivePrice = nu
     return c;
   });
 
-  const snap = evaluateSelectedStrategy(strategyId, syncedCandles, dailyCandles, cfg.triggerTf);
+  const snap = evaluateCoreStrategy(syncedCandles, dailyCandles, cfg.triggerTf);
   const closes = syncedCandles.map(c => c.close);
 
-  const cacheKey = `${strategyId}_${cfg.symbol}_${cfg.triggerTf}_${snap.preferredSide}`;
+  const cacheKey = `${cfg.symbol}_${cfg.triggerTf}_${snap.preferredSide}`;
   const setup = {
-    strategyId,
-    strategyShort: STRATEGY_CATALOG[strategyId]?.shortName || strategyId,
+    strategyId: STRATEGY_INFO.id,
+    strategyShort: STRATEGY_INFO.shortName,
     symbol: cfg.symbol,
     ticker: cfg.ticker,
     name: cfg.name,
@@ -986,13 +972,13 @@ function renderCards() {
 
     const aiDeltaNote = s.aiDelta !== 0
       ? ` (Tech ${s.baseScore}% ${s.aiDelta > 0 ? "+" + s.aiDelta : s.aiDelta}% AI)`
-      : ` (${s.rrMult}R Target • ${s.strategyShort})`;
+      : ` (${s.rrMult}R Target • Min ${s.minTargetPctLabel}%)`;
 
     const bannerText = s.isActionable
       ? (isLongBias ? "▲ GO LONG (SCORE > 75%)" : "▼ GO SHORT (SCORE > 75%)")
       : (isLongBias ? "⏸ WAIT — TREND BIAS: LONG" : "⏸ WAIT — TREND BIAS: SHORT");
 
-    const bannerSub = s.isActionable ? `${s.rrMult}R Fixed SL/TP` : `Limit @ ${formatMoney(s.perfectEntry75)}`;
+    const bannerSub = s.isActionable ? `Fixed SL & ${s.rrMult}R Target` : `Limit @ ${formatMoney(s.perfectEntry75)}`;
 
     let aiHtml = "";
     if (s.aiLoading) {
@@ -1170,7 +1156,6 @@ function addSetupToHistory(setup) {
   const alreadyOpen = history.find(
     h => h.symbol === setup.symbol &&
          h.interval === setup.interval &&
-         (h.strategyId || "PROFIT_MAX_V1") === setup.strategyId &&
          h.status === "OPEN"
   );
   if (alreadyOpen) return;
@@ -1180,12 +1165,10 @@ function addSetupToHistory(setup) {
   const targetPx = setup.score > 75 ? setup.targetPrice : setup.perfectTarget75;
 
   const record = {
-    id: `${setup.strategyId}_${setup.symbol}_${setup.interval}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id: `${setup.symbol}_${setup.interval}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     timestamp: Date.now(),
     dateStr: new Date().toLocaleDateString("en-IN"),
     timeStr: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-    strategyId: setup.strategyId,
-    strategyShort: setup.strategyShort || "Profit-Max",
     symbol: setup.symbol,
     ticker: setup.ticker,
     interval: setup.interval,
@@ -1284,7 +1267,7 @@ function renderHistory() {
   `;
 
   if (!history.length) {
-    tbody.innerHTML = `<tr><td colspan="12" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring > 75% are tracked here automatically.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="11" style="color: var(--muted); text-align: center; padding: 20px;">No verified signals logged yet. Signals scoring > 75% are tracked here automatically.</td></tr>`;
     return;
   }
 
@@ -1303,7 +1286,6 @@ function renderHistory() {
         </td>
         <td>${item.dateStr} <span style="color:var(--muted);font-size:0.78rem;">${item.timeStr}</span></td>
         <td><strong>${item.ticker}</strong> <span style="color:var(--muted);font-size:0.78rem;">(${item.tfLabel})</span></td>
-        <td style="color:#c4b5fd;font-size:0.78rem;font-weight:600;">${item.strategyShort || "Profit-Max"}</td>
         <td><span class="dir-pill ${item.side === "SHORT" ? "dir-short" : "dir-long"}">${item.side === "SHORT" ? "▼ SHORT" : "▲ LONG"}</span></td>
         <td><span class="table-score-pill ${scorePillClass}">${itemScore}%</span></td>
         <td style="color:var(--accent);">${formatMoney(item.entryPrice)}</td>
@@ -1330,7 +1312,6 @@ async function runHighProbScreener() {
   const status = document.getElementById("statusText");
   const modeBadge = document.getElementById("modeBadge");
   const scope = document.getElementById("scopeSelect").value;
-  const strategyId = document.getElementById("strategySelect").value;
   const aiMode = document.getElementById("aiModeSelect").value;
   const hasApiKey = Boolean(document.getElementById("geminiKeyInput").value.trim());
   const autoLog = document.getElementById("autoLogSelect").value === "AUTO";
@@ -1338,7 +1319,7 @@ async function runHighProbScreener() {
 
   btn.disabled = true;
   btn.textContent = "Scanning...";
-  status.textContent = `Scanning [${STRATEGY_CATALOG[strategyId]?.shortName}] across live perpetuals...`;
+  status.textContent = `Scanning ${STRATEGY_INFO.shortName} across live perpetuals...`;
 
   await updateUsdInrRate();
 
@@ -1383,11 +1364,10 @@ async function runHighProbScreener() {
   await evaluateHistoryOutcomes();
 
   const validCount = currentSetups.filter(s => s.isActionable).length;
-  const stratName = STRATEGY_CATALOG[strategyId]?.shortName || strategyId;
   if (currentSetups.length > 0) {
     modeBadge.className = "pill live-ok";
     modeBadge.textContent = `Feed: ${activeFeedSource} (1 USD = ₹${usdToInrRate.toFixed(2)})`;
-    status.textContent = `Scan complete [${stratName}] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
+    status.textContent = `Scan complete [${STRATEGY_INFO.shortName}] • ${validCount} setup(s) > 75% (${new Date().toLocaleTimeString()})`;
   } else {
     modeBadge.className = "pill live-err";
     modeBadge.textContent = "Feed: Connection Error";
@@ -1414,7 +1394,7 @@ function exportCSV() {
   const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `AlphaPulse_DualStrategy_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `AlphaPulse_Quant15R_Setups_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
 
